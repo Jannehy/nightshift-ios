@@ -584,6 +584,8 @@ struct ExpandState: Codable {
                                   FamilyShare.display(v("fam")), v("n"), v("of"))
                 case "done":
                     return String(format: NSLocalizedString("Done: %@ suggestions", comment: "discover log"), v("n"))
+                case "queued":
+                    return String(format: NSLocalizedString("%@ songs found – they are being downloaded now", comment: "discover log"), v("n"))
                 default:
                     return key
                 }

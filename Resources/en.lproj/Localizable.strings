@@ -149,7 +149,7 @@
 "All owners" = "All owners";
 "Automatic (%@)" = "Automatic (%@)";
 "Building …" = "Building …";
-"Choose how many new songs to add. They are split by your genre shares and stay in the library for good." = "Choose how many new songs to add. They are split by your genre shares and stay in the library for good.";
+"Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good." = "Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good.";
 "Classical & Film" = "Classical & Film";
 "Claude costs this month: $%.2f" = "Claude costs this month: $%.2f";
 "Claude follows them for every selection: new songs for the library and every playlist Claude puts together." = "Claude follows them for every selection: new songs for the library and every playlist Claude puts together.";
@@ -166,7 +166,7 @@
 "Every month" = "Every month";
 "Every week" = "Every week";
 "File" = "File";
-"Find suggestions" = "Find suggestions";
+"Get new songs" = "Get new songs";
 "Free text" = "Free text";
 "Genre" = "Genre";
 "Grow the library" = "Grow the library";
@@ -295,3 +295,4 @@
 "Upper end of the “Grow the library” slider for users. Admins: up to 5000." = "Upper end of the “Grow the library” slider for users. Admins: up to 5000.";
 "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing." = "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing.";
 "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night." = "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night.";
+"%@ songs found – they are being downloaded now" = "%@ songs found – they are being downloaded now";

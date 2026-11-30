@@ -146,7 +146,7 @@
 "All owners" = "Wszyscy właściciele";
 "Automatic (%@)" = "Automatycznie (%@)";
 "Building …" = "Tworzę …";
-"Choose how many new songs to add. They are split by your genre shares and stay in the library for good." = "Wybierz, ile nowych utworów dodać. Zostaną podzielone według Twoich gatunków i zostaną w bibliotece na stałe.";
+"Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good." = "Wybierz, ile nowych utworów dodać. Zostaną podzielone według Twoich gatunków, pobiorą się w tle i zostaną w bibliotece na stałe.";
 "Classical & Film" = "Klasyka i film";
 "Claude costs this month: $%.2f" = "Koszt Claude w tym miesiącu: $%.2f";
 "Claude follows them for every selection: new songs for the library and every playlist Claude puts together." = "Claude trzyma się ich przy każdym wyborze: przy nowych utworach do biblioteki i przy wszystkich playlistach, które tworzy.";
@@ -163,7 +163,7 @@
 "Every month" = "Co miesiąc";
 "Every week" = "Co tydzień";
 "File" = "Plik";
-"Find suggestions" = "Szukaj propozycji";
+"Get new songs" = "Dodaj nowe utwory";
 "Free text" = "Dowolny opis";
 "Genre" = "Genre";
 "Grow the library" = "Powiększ bibliotekę";
@@ -290,3 +290,4 @@
 "Upper end of the “Grow the library” slider for users. Admins: up to 5000." = "Górna granica suwaka „Powiększ bibliotekę” dla użytkowników. Administratorzy: do 5000.";
 "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing." = "Pełny adres tematu, np. https://ntfy.sh/moj-nightshift. Puste wyłącza wysyłkę.";
 "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night." = "Dodatkowe ostrzeżenie na podstawie daty ważności. To, czy pliki cookie nadal działają, sprawdzane jest co noc bezpośrednio w serwisie.";
+"%@ songs found – they are being downloaded now" = "Znalezione utwory: %@ – właśnie się pobierają";

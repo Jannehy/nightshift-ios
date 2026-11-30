@@ -146,7 +146,7 @@
 "All owners" = "すべての所有者";
 "Automatic (%@)" = "自動（%@）";
 "Building …" = "作成中 …";
-"Choose how many new songs to add. They are split by your genre shares and stay in the library for good." = "追加する新曲の数を選んでください。ジャンルの比率に合わせて振り分けられ、ライブラリにずっと残ります。";
+"Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good." = "追加する新曲の数を選んでください。ジャンルの比率に合わせて振り分けられ、バックグラウンドでダウンロードされて、ライブラリにずっと残ります。";
 "Classical & Film" = "クラシック&映画音楽";
 "Claude costs this month: $%.2f" = "今月の Claude の費用: $%.2f";
 "Claude follows them for every selection: new songs for the library and every playlist Claude puts together." = "Claude は選曲のたびにこれに従います。ライブラリに加える新曲にも、Claude が作るすべてのプレイリストにも。";
@@ -163,7 +163,7 @@
 "Every month" = "毎月";
 "Every week" = "毎週";
 "File" = "ファイル";
-"Find suggestions" = "候補を探す";
+"Get new songs" = "新しい曲を追加";
 "Free text" = "自由入力";
 "Genre" = "Genre";
 "Grow the library" = "ライブラリを広げる";
@@ -290,3 +290,4 @@
 "Upper end of the “Grow the library” slider for users. Admins: up to 5000." = "ユーザー向け「ライブラリを広げる」スライダーの上限。管理者は 5000 まで。";
 "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing." = "トピックの完全な URL（例: https://ntfy.sh/my-nightshift）。空欄で送信しません。";
 "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night." = "有効期限に基づく追加の警告です。実際に使えるかどうかは毎晩サイトで確認します。";
+"%@ songs found – they are being downloaded now" = "%@ 曲が見つかりました。ダウンロードを始めます";

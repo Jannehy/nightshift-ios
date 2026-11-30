@@ -44,7 +44,7 @@
 "Done" = "Terminé";
 "Download" = "Téléchargement";
 "Downloads" = "Téléchargements";
-"Enable Keep in sync while downloading a playlist and it will show up here." = "Activez « Garder synchronisée » en téléchargeant une playlist et elle apparaîtra ici.";
+"Enable Keep in sync while downloading a playlist and it will show up here." = "Active « Garder synchronisée » en téléchargeant une playlist et elle apparaîtra ici.";
 "Failed" = "Échec";
 "Green" = "Vert";
 "Host name or IP, with a port if Nightshift does not run on 8765 (host:9000). A full URL is taken as typed, https included. Over Tailscale or a VPN the tunnel has to be up before connecting." = "Nom d'hôte ou IP, avec le port si Nightshift ne tourne pas sur 8765 (hôte:9000). Une URL complète est prise telle quelle, https compris. Avec Tailscale ou un VPN, le tunnel doit être actif avant la connexion.";
@@ -69,7 +69,7 @@
 "Orange" = "Orange";
 "Owner" = "Propriétaire";
 "Password" = "Mot de passe";
-"Paste a Spotify, SoundCloud or YouTube link." = "Collez un lien Spotify, SoundCloud ou YouTube.";
+"Paste a Spotify, SoundCloud or YouTube link." = "Colle un lien Spotify, SoundCloud ou YouTube.";
 "Pink" = "Rose";
 "Playlist" = "Playlist";
 "Playlist owner" = "Propriétaire de la playlist";
@@ -91,7 +91,7 @@
 "Save" = "Enregistrer";
 "Scheduled" = "Planifié";
 "Search" = "Recherche";
-"Search the iTunes catalog and download straight into your library." = "Cherchez dans le catalogue iTunes et téléchargez directement dans votre bibliothèque.";
+"Search the iTunes catalog and download straight into your library." = "Cherche dans le catalogue iTunes et télécharge directement dans ta bibliothèque.";
 "Server" = "Serveur";
 "Server address" = "Adresse du serveur";
 "Server settings" = "Paramètres du serveur";
@@ -113,11 +113,11 @@
 "The server address is not a valid URL." = "L'adresse du serveur n'est pas une URL valide.";
 "The server sent an unexpected response." = "Le serveur a renvoyé une réponse inattendue.";
 "This device cannot change the app icon." = "Cet appareil ne peut pas changer l'icône de l'app.";
-"This server has no admin account yet. Run the setup wizard in a browser once, then come back." = "Ce serveur n'a pas encore de compte administrateur. Lancez une fois l'assistant de configuration dans un navigateur, puis revenez.";
-"This server is older than Nightshift 1.3. Everything works, but the download log is shared between all users – you may see someone else's run." = "Ce serveur est antérieur à Nightshift 1.3. Tout fonctionne, mais le journal des téléchargements est partagé entre tous les utilisateurs – vous verrez peut-être l'exécution de quelqu'un d'autre.";
+"This server has no admin account yet. Run the setup wizard in a browser once, then come back." = "Ce serveur n'a pas encore de compte administrateur. Lance une fois l'assistant de configuration dans un navigateur, puis reviens.";
+"This server is older than Nightshift 1.3. Everything works, but the download log is shared between all users – you may see someone else's run." = "Ce serveur est antérieur à Nightshift 1.3. Tout fonctionne, mais le journal des téléchargements est partagé entre tous les utilisateurs – tu verras peut-être l'exécution de quelqu'un d'autre.";
 "Tracks" = "Titres";
 "Unknown" = "Inconnu";
-"Upload a fresh file in the web settings." = "Téléversez un nouveau fichier dans les paramètres web.";
+"Upload a fresh file in the web settings." = "Téléverse un nouveau fichier dans les paramètres web.";
 "Use a different server" = "Utiliser un autre serveur";
 "User" = "Utilisateur";
 "Username" = "Nom d'utilisateur";
@@ -140,13 +140,13 @@
 "%d songs" = "%d titres";
 "%d songs are in the download queue – see “Downloads” for progress." = "%d titres sont dans la file de téléchargement – voir « Téléchargements » pour la progression.";
 "%d songs · %@" = "%1$d titres · %2$@";
-"%d suggestions (Claude: $%.2f). Remove what you don't want, then load." = "%1$d suggestions (Claude : $%2$.2f). Retirez ce que vous ne voulez pas, puis chargez.";
+"%d suggestions (Claude: $%.2f). Remove what you don't want, then load." = "%1$d suggestions (Claude : $%2$.2f). Retire ce que tu ne veux pas, puis charge.";
 "1 job waiting" = "1 tâche en attente";
 "AI playlists" = "Playlists IA";
 "All owners" = "Tous les propriétaires";
 "Automatic (%@)" = "Automatique (%@)";
 "Building …" = "Création …";
-"Choose how many new songs to add. They are split by your genre shares and stay in the library for good." = "Choisis combien de nouveaux titres ajouter. Ils sont répartis selon tes genres et restent dans la bibliothèque pour de bon.";
+"Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good." = "Choisis combien de nouveaux titres ajouter. Ils sont répartis selon tes genres, téléchargés en arrière-plan et restent dans la bibliothèque pour de bon.";
 "Classical & Film" = "Classique & film";
 "Claude costs this month: $%.2f" = "Coût de Claude ce mois-ci : $%.2f";
 "Claude follows them for every selection: new songs for the library and every playlist Claude puts together." = "Claude les respecte à chaque sélection : nouveaux titres pour la bibliothèque et toutes les playlists que Claude compose.";
@@ -163,7 +163,7 @@
 "Every month" = "Chaque mois";
 "Every week" = "Chaque semaine";
 "File" = "Fichier";
-"Find suggestions" = "Chercher des suggestions";
+"Get new songs" = "Ajouter de nouveaux titres";
 "Free text" = "Texte libre";
 "Genre" = "Genre";
 "Grow the library" = "Agrandir la bibliothèque";
@@ -194,7 +194,7 @@
 "Rebuild" = "Recréer";
 "Rediscovered" = "Redécouvertes";
 "Refresh" = "Actualiser";
-"Remove it from sync first, otherwise the nightly run creates it again." = "Retirez-la d'abord de la synchronisation, sinon la tâche nocturne la recrée.";
+"Remove it from sync first, otherwise the nightly run creates it again." = "Retire-la d'abord de la synchronisation, sinon la tâche nocturne la recrée.";
 "Saved" = "Enregistré";
 "Search playlists" = "Rechercher des playlists";
 "Searching – Deezer suggests, Claude chooses …" = "Recherche : Deezer propose, Claude choisit …";
@@ -290,3 +290,4 @@
 "Upper end of the “Grow the library” slider for users. Admins: up to 5000." = "Limite haute du curseur « Agrandir la bibliothèque » pour les utilisateurs. Administrateurs : jusqu'à 5000.";
 "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing." = "URL complète du sujet, par ex. https://ntfy.sh/mon-nightshift. Vide : rien n'est envoyé.";
 "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night." = "Avertissement supplémentaire selon la date d'expiration. La validité réelle est vérifiée chaque nuit auprès du site.";
+"%@ songs found – they are being downloaded now" = "%@ titres trouvés – ils sont en cours de téléchargement";

@@ -149,7 +149,7 @@
 "All owners" = "Alle Besitzer";
 "Automatic (%@)" = "Automatisch (%@)";
 "Building …" = "Wird erstellt …";
-"Choose how many new songs to add. They are split by your genre shares and stay in the library for good." = "Wähle, wie viele neue Songs dazukommen sollen. Sie werden nach deinen Genre-Anteilen aufgeteilt und bleiben dauerhaft in der Bibliothek.";
+"Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good." = "Wähle, wie viele neue Songs dazukommen sollen. Sie werden nach deinen Genre-Anteilen aufgeteilt, im Hintergrund geladen und bleiben dauerhaft in der Bibliothek.";
 "Classical & Film" = "Klassik & Film";
 "Claude costs this month: $%.2f" = "Claude-Kosten in diesem Monat: %.2f $";
 "Claude follows them for every selection: new songs for the library and every playlist Claude puts together." = "Claude hält sich bei jeder Auswahl daran: bei neuen Songs für die Bibliothek und bei allen Playlists, die Claude zusammenstellt.";
@@ -166,7 +166,7 @@
 "Every month" = "Jeden Monat";
 "Every week" = "Jede Woche";
 "File" = "Datei";
-"Find suggestions" = "Vorschläge suchen";
+"Get new songs" = "Neue Songs holen";
 "Free text" = "Freitext";
 "Genre" = "Genre";
 "Grow the library" = "Bibliothek erweitern";
@@ -295,3 +295,4 @@
 "Upper end of the “Grow the library” slider for users. Admins: up to 5000." = "Obergrenze des Reglers „Bibliothek erweitern“ für Benutzer. Admins: bis 5000.";
 "Full topic URL, e.g. https://ntfy.sh/my-nightshift. Leave empty to send nothing." = "Vollständige Themen-Adresse, z. B. https://ntfy.sh/mein-nightshift. Leer lassen schaltet Benachrichtigungen ab.";
 "Extra warning based on the expiry date. Whether the cookies still work is checked against the site itself, every night." = "Zusätzliche Warnung nach Ablaufdatum. Ob die Cookies wirklich noch gelten, prüft Nightshift jede Nacht direkt bei der Seite.";
+"%@ songs found – they are being downloaded now" = "%@ Songs gefunden – sie werden jetzt geladen";

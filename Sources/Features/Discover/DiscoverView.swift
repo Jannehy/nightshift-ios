@@ -396,7 +396,7 @@ private struct ExpandCard: View {
 
     var body: some View {
         Card(title: "Grow the library",
-             subtitle: "Choose how many new songs to add. They are split by your genre shares and stay in the library for good.") {
+             subtitle: "Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good.") {
             HStack {
                 Slider(value: Binding(get: { Double(model.count) },
                                       set: { model.count = Int($0) }),
@@ -421,7 +421,7 @@ private struct ExpandCard: View {
             Button {
                 Task { await model.startExpand() }
             } label: {
-                Label("Find suggestions", systemImage: "sparkle.magnifyingglass")
+                Label("Get new songs", systemImage: "sparkle.magnifyingglass")
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
