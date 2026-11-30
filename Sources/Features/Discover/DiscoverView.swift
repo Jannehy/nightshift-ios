@@ -42,9 +42,20 @@ struct DiscoverView: View {
                 }
                 .padding(16)
             }
+            // Pulling the page down puts the keyboard away, like in Messages.
+            .scrollDismissesKeyboard(.interactively)
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Discover")
             .toolbar {
+                // The rules are several lines, so return cannot close the
+                // keyboard there; this button can, for both text fields.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                        to: nil, from: nil, for: nil)
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if let profile = model.profile, profile.users.count > 1 {
                         Menu {
@@ -512,6 +523,7 @@ private struct PlaylistsCard: View {
     @State private var kind: DiscoverKind?
     @State private var genre = ""
     @State private var prompt = ""
+    @FocusState private var promptFocused: Bool
     @State private var size = 50
     @State private var schedule = "once"
     @State private var deleting: DiscoverPlaylist?
@@ -587,6 +599,15 @@ private struct PlaylistsCard: View {
             if kind == .prompt {
                 TextField("e.g. Sunday morning, calm, a bit of jazz", text: $prompt, axis: .vertical)
                     .lineLimit(1...3)
+                    .focused($promptFocused)
+                    .submitLabel(.done)
+                    // A field that wraps takes return as a new line; the
+                    // description is one sentence, so return closes it instead.
+                    .onChange(of: prompt) { text in
+                        guard text.contains("\n") else { return }
+                        prompt = text.replacingOccurrences(of: "\n", with: "")
+                        promptFocused = false
+                    }
                     .padding(10)
                     .background(Color(.tertiarySystemFill))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -600,6 +621,7 @@ private struct PlaylistsCard: View {
                 Text("Every month").tag("monthly")
             }
             Button {
+                promptFocused = false
                 let k = kind, g = genre, p = prompt, n = size, s = schedule
                 Task { await model.create(kind: k, genre: g, prompt: p, size: n, schedule: s) }
             } label: {
