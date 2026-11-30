@@ -25,11 +25,12 @@ TINT = "FFB03A"
 DESCRIPTION = (
     "A native client for a self-hosted Nightshift server. Paste a Spotify, "
     "SoundCloud or YouTube link and watch the download live, search the iTunes "
-    "catalog and pull tracks or whole albums straight into your library, manage "
-    "the playlists the nightly job keeps in sync, and run that job by hand when "
-    "you do not want to wait for the night.\n\n"
-    "Needs a Nightshift server (1.3 or newer recommended) reachable from the "
-    "phone — on the local network or through a VPN."
+    "catalog and pull tracks or whole albums straight into your library, grow "
+    "the library with Discover and AI playlists built from what you actually "
+    "play, and manage the playlists the nightly job keeps in sync - or, as an "
+    "admin, every playlist in Navidrome.\n\n"
+    "Needs a Nightshift server reachable from the phone - on the local network "
+    "or through a VPN. Discover needs server 2.0 or newer."
 )
 
 
