@@ -118,6 +118,17 @@ struct NavidromePlaylistsView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            // Not .searchable: that puts the field into the navigation bar,
+            // above the Sync | Navidrome switch, and pushes the switch down.
+            SearchField(text: $query, prompt: "Search playlists")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+            list
+        }
+    }
+
+    private var list: some View {
         List {
             if let error = model.errorMessage {
                 Section { ErrorBanner(message: error) { model.errorMessage = nil } }
@@ -150,7 +161,6 @@ struct NavidromePlaylistsView: View {
         .overlay {
             if model.isLoading && model.playlists.isEmpty { ProgressView() }
         }
-        .searchable(text: $query, prompt: Text("Search playlists"))
         .refreshable { await model.load(session: session) }
         .task { await model.load(session: session) }
         .toast($model.toast)
@@ -181,14 +191,51 @@ struct NavidromePlaylistsView: View {
                     .lineLimit(1)
             }
             Spacer()
-            Toggle("Public", isOn: Binding(
-                get: { pl.isPublic },
-                set: { value in
-                    Task { await model.update(pl, fields: ["public": value], session: session) }
-                }))
-                .labelsHidden()
+            // The state under the switch says what the switch is for.
+            VStack(spacing: 3) {
+                Toggle("Public", isOn: Binding(
+                    get: { pl.isPublic },
+                    set: { value in
+                        Task { await model.update(pl, fields: ["public": value], session: session) }
+                    }))
+                    .labelsHidden()
+                Text(pl.isPublic ? "Public" : "Private")
+                    .font(.caption2)
+                    .foregroundStyle(pl.isPublic ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// A search field that stays where it is put, styled like the system one.
+private struct SearchField: View {
+    @Binding var text: String
+    let prompt: LocalizedStringKey
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text)
+                .focused($focused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                    focused = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Clear"))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(.tertiarySystemFill), in: Capsule())
     }
 }
 

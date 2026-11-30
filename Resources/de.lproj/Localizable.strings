@@ -227,3 +227,4 @@
 "Discover is turned off for users. An admin can allow it in the settings." = "Entdecken ist für Benutzer ausgeschaltet. Ein Admin kann es in den Einstellungen erlauben.";
 "Your login has no Navidrome account yet – ask an admin to set it in the settings under “Users”." = "Deinem Konto ist noch kein Navidrome-Konto zugeordnet – frag einen Admin, es in den Einstellungen unter „Benutzer“ festzulegen.";
 "Discover needs read access to Navidrome's database. An admin mounts Navidrome's data folder into the container and checks the path in the settings under “Discover”." = "Entdecken braucht Lesezugriff auf Navidromes Datenbank. Ein Admin bindet dafür den Navidrome-Datenordner in den Container ein und prüft den Pfad in den Einstellungen unter „Discover“.";
+"Clear" = "Leeren";
