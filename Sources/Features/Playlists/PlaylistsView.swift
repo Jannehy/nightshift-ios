@@ -159,7 +159,7 @@ struct NavidromePlaylistsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listCardEdges()
+        .roundedListTop()
         .overlay {
             if model.isLoading && model.playlists.isEmpty { ProgressView() }
         }
@@ -210,19 +210,22 @@ struct NavidromePlaylistsView: View {
     }
 }
 
-/// The list sits between the switch (or search field) and the tab bar like a
-/// card: rows scrolled half out of view end in rounded corners, top and
-/// bottom, instead of a straight cut. Only the corner strips are cut to the
-/// section width; in between the mask is full width, which keeps the scroll
-/// indicator.
-struct ListCardEdges: Shape {
+/// The list scrolls under a straight edge below the switch and the search
+/// field. This rounds that edge like the sections' own corners, so a row
+/// scrolled half out of view still ends in a card shape. Only the top strip is
+/// cut to the section width; below it the mask is full width (scroll
+/// indicator) and runs on behind the tab bar to the bottom of the screen, as
+/// the list did before it had a mask.
+struct ListTopCorners: Shape {
     var inset: CGFloat = 16
     var radius: CGFloat = 26
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let left = rect.minX + inset, right = rect.maxX - inset
-        let top = rect.minY, bottom = rect.maxY, r = radius
+        let top = rect.minY, r = radius
+        // Past the frame as well: the list draws under the tab bar.
+        let bottom = rect.maxY + 400
         p.move(to: CGPoint(x: left, y: top + r))
         p.addArc(center: CGPoint(x: left + r, y: top + r), radius: r,
                  startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
@@ -230,14 +233,8 @@ struct ListCardEdges: Shape {
         p.addArc(center: CGPoint(x: right - r, y: top + r), radius: r,
                  startAngle: .degrees(270), endAngle: .degrees(360), clockwise: false)
         p.addLine(to: CGPoint(x: rect.maxX, y: top + r))
-        p.addLine(to: CGPoint(x: rect.maxX, y: bottom - r))
-        p.addLine(to: CGPoint(x: right, y: bottom - r))
-        p.addArc(center: CGPoint(x: right - r, y: bottom - r), radius: r,
-                 startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
-        p.addLine(to: CGPoint(x: left + r, y: bottom))
-        p.addArc(center: CGPoint(x: left + r, y: bottom - r), radius: r,
-                 startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-        p.addLine(to: CGPoint(x: rect.minX, y: bottom - r))
+        p.addLine(to: CGPoint(x: rect.maxX, y: bottom))
+        p.addLine(to: CGPoint(x: rect.minX, y: bottom))
         p.addLine(to: CGPoint(x: rect.minX, y: top + r))
         p.closeSubpath()
         return p
@@ -245,11 +242,11 @@ struct ListCardEdges: Shape {
 }
 
 extension View {
-    /// For the inset-grouped lists in the Playlists tab: rounded at both ends
-    /// and kept clear of the tab bar rather than ending flush against it.
-    func listCardEdges() -> some View {
-        mask(ListCardEdges())
-            .padding(.bottom, 12)
+    /// For the inset-grouped lists in the Playlists tab.
+    func roundedListTop() -> some View {
+        mask {
+            ListTopCorners().ignoresSafeArea(edges: .bottom)
+        }
     }
 }
 
