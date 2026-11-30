@@ -57,11 +57,17 @@ private struct ConfigFieldRow: View {
 
     var body: some View {
         if field.isBool {
-            Toggle(field.label, isOn: $field.flag)
+            Toggle(isOn: $field.flag) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(field.label)
+                    hint
+                }
+            }
         } else if field.isSecret {
             VStack(alignment: .leading, spacing: 4) {
                 Text(field.label).font(.caption).foregroundStyle(.secondary)
                 SecureField(field.secretPlaceholder, text: $field.text)
+                hint
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
@@ -70,7 +76,14 @@ private struct ConfigFieldRow: View {
                     .keyboardType(field.isNumeric ? .numbersAndPunctuation : .default)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                hint
             }
+        }
+    }
+
+    @ViewBuilder private var hint: some View {
+        if let text = field.hint {
+            Text(text).font(.caption2).foregroundStyle(.secondary)
         }
     }
 }
@@ -115,7 +128,14 @@ struct ConfigField: Identifiable {
     }
 
     var label: String {
-        key.replacingOccurrences(of: "_", with: " ").capitalized
+        if let english = ConfigLabels.fields[id] {
+            return NSLocalizedString(english, comment: "server setting")
+        }
+        return key.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    var hint: String? {
+        ConfigLabels.hints[id].map { NSLocalizedString($0, comment: "server setting hint") }
     }
 
     var isChanged: Bool {
@@ -136,11 +156,10 @@ struct ConfigSection: Identifiable {
 
     var id: String { name }
     var title: String {
-        switch name {
-        case "ai": return "AI (Claude)"
-        case "discover": return NSLocalizedString("Discover", comment: "")
-        default: return name.replacingOccurrences(of: "_", with: " ").capitalized
+        if let english = ConfigLabels.sections[name] {
+            return NSLocalizedString(english, comment: "server settings section")
         }
+        return name.replacingOccurrences(of: "_", with: " ").capitalized
     }
 }
 
