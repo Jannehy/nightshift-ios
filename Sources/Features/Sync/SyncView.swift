@@ -48,6 +48,7 @@ struct SyncView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .roundedListTop()
     }
 
     private func row(_ item: SyncItem) -> some View {

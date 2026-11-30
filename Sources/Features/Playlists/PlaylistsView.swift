@@ -21,7 +21,8 @@ struct PlaylistsView: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
                 }
                 switch effective {
                 case .sync: SyncView()
@@ -123,7 +124,7 @@ struct NavidromePlaylistsView: View {
             // above the Sync | Navidrome switch, and pushes the switch down.
             SearchField(text: $query, prompt: "Search playlists")
                 .padding(.horizontal, 16)
-                .padding(.bottom, 4)
+                .padding(.bottom, 14)
             list
         }
     }
@@ -158,6 +159,7 @@ struct NavidromePlaylistsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .roundedListTop()
         .overlay {
             if model.isLoading && model.playlists.isEmpty { ProgressView() }
         }
@@ -205,6 +207,40 @@ struct NavidromePlaylistsView: View {
             }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// The list scrolls under a straight edge below the switch and the search
+/// field. This rounds that edge like the sections' own corners, so a row
+/// scrolled half out of view still ends in a card shape. Only the top strip
+/// is cut to the section width; below it the mask is full width, which keeps
+/// the scroll indicator.
+struct ListTopCorners: Shape {
+    var inset: CGFloat = 16
+    var radius: CGFloat = 26
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let left = rect.minX + inset, right = rect.maxX - inset, top = rect.minY
+        p.move(to: CGPoint(x: left, y: top + radius))
+        p.addArc(center: CGPoint(x: left + radius, y: top + radius), radius: radius,
+                 startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        p.addLine(to: CGPoint(x: right - radius, y: top))
+        p.addArc(center: CGPoint(x: right - radius, y: top + radius), radius: radius,
+                 startAngle: .degrees(270), endAngle: .degrees(360), clockwise: false)
+        p.addLine(to: CGPoint(x: rect.maxX, y: top + radius))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: top + radius))
+        p.closeSubpath()
+        return p
+    }
+}
+
+extension View {
+    /// For inset-grouped lists that sit below other content in the Playlists tab.
+    func roundedListTop() -> some View {
+        mask(ListTopCorners())
     }
 }
 
