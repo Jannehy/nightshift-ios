@@ -1,70 +1,51 @@
 import SwiftUI
 
-/// The nightly sync: schedule, manual trigger and its own live log.
-struct NightlyView: View {
+/// The nightly sync as a card on the download page, like on the web: the
+/// schedule, a button to run it now, and its own log while it runs.
+///
+/// It used to be a tab of its own. Discover and the playlist manager needed
+/// the room, and a screen that is mostly one button did not earn a tab.
+struct NightlyCard: View {
     @EnvironmentObject private var session: Session
     @ObservedObject var monitor: JobMonitor
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    scheduleCard
-                    if monitor.state != .idle || !monitor.lines.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            JobStatusView(monitor: monitor)
-                            ConsoleView(lines: monitor.lines,
-                                        isRunning: monitor.state.isBusy,
-                                        height: 340)
-                        }
-                        .padding(16)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    if let error = monitor.errorMessage {
-                        ErrorBanner(message: error) { monitor.errorMessage = nil }
-                    }
-                }
-                .padding(16)
-            }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Nightly")
-            .refreshable { await monitor.restore() }
-            .task { await monitor.restore() }
-        }
-    }
-
-    private var scheduleCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "moon.stars.fill")
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Scheduled")
+                    Text("Nightly sync")
                         .font(.subheadline.weight(.medium))
                     Text(scheduleText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Spacer()
+                Button {
+                    guard let client = session.client else { return }
+                    Task { @MainActor in await monitor.start { try await client.startNightly() } }
+                } label: {
+                    Label("Run now", systemImage: "play.fill")
+                        .font(.subheadline.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .disabled(monitor.state.isBusy)
             }
 
-            Text("Re-syncs every synced playlist, tags new files and rewrites the m3u8 playlists. Large playlists continue the next night when rate limits cut them short.")
+            Text("Keeps all sync playlists up to date, tags new files and rewrites the m3u8 playlists.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            Button {
-                guard let client = session.client else { return }
-                Task { @MainActor in await monitor.start { try await client.startNightly() } }
-            } label: {
-                HStack {
-                    Spacer()
-                    Label("Run now", systemImage: "play.circle.fill")
-                    Spacer()
-                }
-                .padding(.vertical, 6)
+            if monitor.state.isBusy || !monitor.lines.isEmpty {
+                Divider()
+                JobStatusView(monitor: monitor)
+                ConsoleView(lines: monitor.lines, isRunning: monitor.state.isBusy, height: 320)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(monitor.state.isBusy)
+
+            if let error = monitor.errorMessage {
+                ErrorBanner(message: error) { monitor.errorMessage = nil }
+            }
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))

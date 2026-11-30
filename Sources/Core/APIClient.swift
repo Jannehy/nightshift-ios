@@ -7,6 +7,9 @@ enum APIError: LocalizedError {
     case forbidden
     case conflict(String)
     case server(String)
+    /// Nightshift 2.0 names its errors (`code`) next to an English text; the
+    /// app says the known ones in its own language.
+    case coded(String, String)
     case transport(Error)
     case decoding(Error)
 
@@ -18,14 +21,43 @@ enum APIError: LocalizedError {
         case .forbidden: return NSLocalizedString("Administrators only.", comment: "")
         case .conflict(let m): return m
         case .server(let m): return m
+        case .coded(let code, let m): return Self.text(forCode: code) ?? m
         case .transport(let e): return e.localizedDescription
         case .decoding: return NSLocalizedString("The server sent an unexpected response.", comment: "")
         }
     }
 }
 
+extension APIError {
+    var code: String? {
+        if case .coded(let code, _) = self { return code }
+        return nil
+    }
+
+    static func text(forCode code: String) -> String? {
+        let key: String
+        switch code {
+        case "noai": key = "Claude is not set up."
+        case "search_running": key = "The search is still running."
+        case "no_picks": key = "Nothing to load."
+        case "bad_kind": key = "Unknown playlist kind."
+        case "no_genre": key = "Please choose a genre."
+        case "no_prompt": key = "Please describe what the playlist should sound like."
+        case "not_found": key = "Not found."
+        case "disabled": key = "Discover is turned off for users. An admin can allow it in the settings."
+        case "no_account": key = "Your login has no Navidrome account yet – ask an admin to set it in the settings under “Users”."
+        case "no_db": key = "Discover needs read access to Navidrome's database. An admin mounts Navidrome's data folder into the container and checks the path in the settings under “Discover”."
+        default: return nil
+        }
+        return NSLocalizedString(key, comment: "server error")
+    }
+}
+
 /// Error envelope Nightshift uses for every failing endpoint.
-private struct ErrorEnvelope: Decodable { let error: String? }
+private struct ErrorEnvelope: Decodable {
+    let error: String?
+    let code: String?
+}
 
 /// Thin async wrapper over the Nightshift HTTP API.
 ///
@@ -100,6 +132,11 @@ final class APIClient {
         // than a 401, and URLSession follows it – so a 200 whose final URL is
         // the login screen means the session is gone, not that the call worked.
         if Self.isGatePage(http.url) { throw APIError.unauthorized }
+        if !(200..<300).contains(http.statusCode), http.statusCode != 401,
+           let env = try? JSONDecoder().decode(ErrorEnvelope.self, from: data),
+           let code = env.code, !code.isEmpty {
+            throw APIError.coded(code, env.error ?? code)
+        }
         switch http.statusCode {
         case 200..<300:
             return data
@@ -284,8 +321,18 @@ final class APIClient {
     // MARK: - User management
 
     func users() async throws -> [NightshiftUser] {
-        let res: UsersResponse = try await get("api/users")
-        return res.users
+        try await usersWithAccounts().users
+    }
+
+    func usersWithAccounts() async throws -> UsersResponse {
+        try await get("api/users")
+    }
+
+    /// Which Navidrome account a login's Discover page uses; "" = same name.
+    func setNavidromeAccount(username: String, account: String) async throws {
+        try await send("api/users/navidrome", method: "POST",
+                       json: ["username": username, "navidrome_user": account],
+                       as: EmptyResponse.self)
     }
 
     func createUser(username: String, password: String, role: String) async throws {
@@ -303,6 +350,105 @@ final class APIClient {
         try await send("api/users/password", method: "POST",
                        json: ["username": username ?? "", "password": newPassword],
                        as: EmptyResponse.self)
+    }
+
+    // MARK: - Discover (server 2.0)
+
+    /// Admins may look at any account's profile; for users the server ignores
+    /// the parameter and answers with their own.
+    private func account(_ user: String?) -> [URLQueryItem] {
+        guard let user, !user.isEmpty else { return [] }
+        return [URLQueryItem(name: "user", value: user)]
+    }
+
+    func discoverProfile(user: String?) async throws -> DiscoverProfile {
+        try await get("api/discover/profile", query: account(user))
+    }
+
+    func saveDiscoverRules(_ rules: String, user: String?) async throws -> String {
+        struct Saved: Decodable { let rules: String }
+        let res: Saved = try await send("api/discover/rules", method: "POST",
+                                        json: ["rules": rules, "user": user ?? ""])
+        return res.rules
+    }
+
+    func expandState(user: String?) async throws -> ExpandState {
+        try await get("api/discover/expand", query: account(user))
+    }
+
+    func startExpand(count: Int, user: String?) async throws {
+        try await send("api/discover/expand", method: "POST",
+                       json: ["count": count, "user": user ?? ""], as: EmptyResponse.self)
+    }
+
+    func dropPick(index: Int, user: String?) async throws {
+        try await send("api/discover/expand/drop", method: "POST",
+                       json: ["index": index, "user": user ?? ""], as: EmptyResponse.self)
+    }
+
+    func confirmExpand(user: String?) async throws {
+        try await send("api/discover/expand/confirm", method: "POST",
+                       json: ["user": user ?? ""], as: EmptyResponse.self)
+    }
+
+    func discoverRuns() async throws -> [DiscoverRun] {
+        try await get("api/discover/run", as: DiscoverRunsResponse.self).runs
+    }
+
+    func discoverPlaylists(user: String?) async throws -> DiscoverPlaylistsResponse {
+        try await get("api/discover/playlists", query: account(user))
+    }
+
+    /// `lang` decides the language of the title and description Navidrome
+    /// shows; Claude writes them in it as well.
+    func createDiscoverPlaylist(kind: String, genre: String, prompt: String,
+                                size: Int, schedule: String, user: String?,
+                                lang: String) async throws -> DiscoverPlaylistCreated {
+        try await send("api/discover/playlists", method: "POST",
+                       json: ["kind": kind, "genre": genre, "prompt": prompt,
+                              "size": size, "schedule": schedule,
+                              "user": user ?? "", "lang": lang])
+    }
+
+    func updateDiscoverPlaylist(id: String, schedule: String) async throws {
+        try await send("api/discover/playlists/\(id)", method: "PATCH",
+                       json: ["schedule": schedule], as: EmptyResponse.self)
+    }
+
+    func rebuildDiscoverPlaylist(id: String) async throws -> JobRef {
+        try await send("api/discover/playlists/\(id)/run", method: "POST")
+    }
+
+    func deleteDiscoverPlaylist(id: String) async throws {
+        try await send("api/discover/playlists/\(id)", method: "DELETE", as: EmptyResponse.self)
+    }
+
+    func discoverJob(_ id: String) async throws -> DiscoverJobEvents {
+        try await get("api/discover/job/\(id)")
+    }
+
+    // MARK: - Navidrome playlists (admin)
+
+    func ndPlaylists() async throws -> NDPlaylistsResponse {
+        try await get("api/nd-playlists")
+    }
+
+    func updateNDPlaylist(id: String, fields: [String: Any]) async throws -> NDPlaylist {
+        let res: NDPlaylistUpdate = try await send("api/nd-playlists/\(id)", method: "PATCH",
+                                                   json: fields)
+        return res.playlist
+    }
+
+    func deleteNDPlaylist(id: String, removeFile: Bool) async throws -> NDPlaylistDeleted {
+        try await send("api/nd-playlists/\(id)", method: "DELETE",
+                       json: ["removeFile": removeFile])
+    }
+
+    /// The cover is served by Nightshift, which signs in to Navidrome itself;
+    /// the image views need the session cookie, so they load through here.
+    func ndPlaylistCover(id: String, updatedAt: String) async throws -> Data {
+        try await perform(try makeRequest("api/nd-playlists/\(id)/cover",
+                                          query: [URLQueryItem(name: "v", value: updatedAt)]))
     }
 
     // MARK: - Config

@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Five tabs, like the web navigation with two pages folded in: the nightly
+/// sync is a card on the download page, and Sync and the Navidrome playlist
+/// manager share the Playlists tab.
 struct MainTabView: View {
     @EnvironmentObject private var session: Session
     @StateObject private var downloads: JobMonitor
@@ -7,7 +10,7 @@ struct MainTabView: View {
     @State private var selection = Tab.downloads
 
     enum Tab: Hashable {
-        case downloads, search, sync, nightly, settings
+        case downloads, search, discover, playlists, settings
     }
 
     @MainActor init() {
@@ -18,9 +21,13 @@ struct MainTabView: View {
         _nightly = StateObject(wrappedValue: JobMonitor(source: .nightly, session: session))
     }
 
+    private var showsPlaylists: Bool {
+        session.syncEnabled || (session.isAdmin && session.navidromeEnabled)
+    }
+
     var body: some View {
         TabView(selection: $selection) {
-            DownloadsView(monitor: downloads)
+            DownloadsView(monitor: downloads, nightly: nightly)
                 .tabItem { Label("Downloads", systemImage: "arrow.down.circle") }
                 .tag(Tab.downloads)
 
@@ -28,15 +35,17 @@ struct MainTabView: View {
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 .tag(Tab.search)
 
-            if session.syncEnabled {
-                SyncView()
-                    .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
-                    .tag(Tab.sync)
+            if session.discoverAllowed {
+                DiscoverView()
+                    .tabItem { Label("Discover", systemImage: "sparkles") }
+                    .tag(Tab.discover)
             }
 
-            NightlyView(monitor: nightly)
-                .tabItem { Label("Nightly", systemImage: "moon.stars") }
-                .tag(Tab.nightly)
+            if showsPlaylists {
+                PlaylistsView()
+                    .tabItem { Label("Playlists", systemImage: "music.note.list") }
+                    .tag(Tab.playlists)
+            }
 
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }

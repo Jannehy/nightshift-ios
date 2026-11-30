@@ -3,7 +3,9 @@ import SwiftUI
 struct DownloadsView: View {
     @EnvironmentObject private var session: Session
     @ObservedObject var monitor: JobMonitor
+    @ObservedObject var nightly: JobMonitor
     @StateObject private var model = DownloadsModel()
+    @StateObject private var runs = DiscoverRunsModel()
     @FocusState private var urlFocused: Bool
 
     var body: some View {
@@ -14,12 +16,14 @@ struct DownloadsView: View {
                         CookieBanner(entries: model.cookieWarnings)
                     }
                     inputCard
+                    DiscoverRunsCard(runs: runs.runs)
                     if monitor.state != .idle || !monitor.lines.isEmpty {
                         statusCard
                     }
                     if let error = monitor.errorMessage {
                         ErrorBanner(message: error) { monitor.errorMessage = nil }
                     }
+                    NightlyCard(monitor: nightly)
                 }
                 .padding(16)
             }
@@ -32,9 +36,21 @@ struct DownloadsView: View {
             }
             .refreshable {
                 await monitor.restore()
+                await nightly.restore()
+                await runs.load(session: session)
             }
             .task {
                 await model.load(session: session)
+            }
+            .task { await runs.watch(session: session) }
+            .task {
+                // Discover queues one job per package: look out for the next
+                // one instead of keeping "Done" on screen.
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                    await monitor.pickUpNext()
+                    await nightly.pickUpNext()
+                }
             }
         }
     }
@@ -77,7 +93,9 @@ struct DownloadsView: View {
                     .foregroundStyle(.orange)
             }
 
-            if session.syncEnabled {
+            // Only a playlist can be kept in sync or handed to someone; for an
+            // album or a single track both switches were just noise.
+            if session.syncEnabled && model.isPlaylist {
                 Toggle(isOn: $model.keepInSync) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Keep in sync")
@@ -88,7 +106,7 @@ struct DownloadsView: View {
                 }
             }
 
-            if session.navidromeEnabled && !model.navidromeUsers.isEmpty {
+            if session.navidromeEnabled && model.isPlaylist && !model.navidromeUsers.isEmpty {
                 Picker("Playlist owner", selection: $model.ownerID) {
                     Text("Public").tag(String?.none)
                     ForEach(model.navidromeUsers) { user in
@@ -129,8 +147,8 @@ struct DownloadsView: View {
     private func start() {
         urlFocused = false
         let url = model.urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let owner = model.ownerID
-        let sync = model.keepInSync && session.syncEnabled
+        let owner = model.isPlaylist ? model.ownerID : nil
+        let sync = model.keepInSync && session.syncEnabled && model.isPlaylist
         guard let client = session.client, model.canStart else { return }
         Task { @MainActor in
             await monitor.start {
@@ -177,6 +195,15 @@ final class DownloadsModel: ObservableObject {
             return NSLocalizedString("YouTube link", comment: "")
         }
         return nil
+    }
+
+    /// The same test the web page uses. A SoundCloud short link could be
+    /// anything, so it counts as a playlist to be safe.
+    var isPlaylist: Bool {
+        let text = urlText.lowercased()
+        return text.contains("playlist") || text.contains("/sets/")
+            || text.range(of: #"[?&]list="#, options: .regularExpression) != nil
+            || text.contains("on.soundcloud.com")
     }
 
     var canStart: Bool {

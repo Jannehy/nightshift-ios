@@ -5,9 +5,17 @@ import Foundation
 struct NightshiftUser: Codable, Hashable, Identifiable {
     let username: String
     let role: String
+    /// The Navidrome account an admin picked for this login (server 2.0);
+    /// empty means "the one with the same name".
+    var navidromeUser: String? = nil
 
     var id: String { username }
     var isAdmin: Bool { role == "admin" }
+
+    enum CodingKeys: String, CodingKey {
+        case username, role
+        case navidromeUser = "navidrome_user"
+    }
 }
 
 /// `/api/me` – everything the UI needs to decide what to show.
@@ -16,6 +24,9 @@ struct MeInfo: Codable {
     let isAdmin: Bool
     let syncEnabled: Bool
     let navidromeEnabled: Bool
+    /// Nightshift 2.0: admins always, users when an admin allowed it. Older
+    /// servers do not send it and have no Discover page.
+    let discoverAllowed: Bool?
     let nightlySchedule: String?
     let language: String?
     let theme: String?
@@ -25,6 +36,7 @@ struct MeInfo: Codable {
         case isAdmin = "is_admin"
         case syncEnabled = "sync_enabled"
         case navidromeEnabled = "navidrome_enabled"
+        case discoverAllowed = "discover_allowed"
         case nightlySchedule = "nightly_schedule"
         case language, theme
     }
@@ -90,9 +102,13 @@ struct JobEvent: Codable {
     let total: Int?
     let track: String?
     let totalTracks: Int?
+    /// A finished Discover playlist names itself, so the app can say it in
+    /// its own language instead of showing the server's English message.
+    let title: String?
+    let count: Int?
 
     enum CodingKeys: String, CodingKey {
-        case type, message, line, progress, current, total, track
+        case type, message, line, progress, current, total, track, title, count
         case totalTracks = "total_tracks"
     }
 
@@ -333,6 +349,13 @@ struct NavidromeUsersResponse: Codable {
 
 struct UsersResponse: Codable {
     let users: [NightshiftUser]
+    /// Navidrome accounts Discover can work with (server 2.0, admins).
+    let navidromeAccounts: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case users
+        case navidromeAccounts = "navidrome_accounts"
+    }
 }
 
 /// The config API hands out whatever is in `config.yaml`, so the client keeps
@@ -446,4 +469,345 @@ struct CookieStatus: Decodable, Identifiable {
 
 struct CookieStatusResponse: Decodable {
     let cookies: [CookieStatus]
+}
+
+// MARK: - Discover (server 2.0)
+
+struct FamilyShare: Codable, Hashable, Identifiable {
+    let family: String
+    let plays: Int
+    let share: Double
+    let artists: [String]
+
+    var id: String { family }
+
+    /// Family names are identifiers; the two that are words get translated.
+    var displayName: String { Self.display(family) }
+
+    static func display(_ family: String) -> String {
+        switch family {
+        case "Classical & Film": return NSLocalizedString("Classical & Film", comment: "genre family")
+        case "Other": return NSLocalizedString("Other", comment: "genre family")
+        default: return family
+        }
+    }
+}
+
+/// `/api/discover/profile` – the listening profile plus what the page needs.
+struct DiscoverProfile: Codable {
+    let user: String
+    let profile: [FamilyShare]
+    let songs: Int
+    let untagged: Int
+    let users: [String]
+    let maxSongs: Int
+    let ai: Bool
+    let usageMonth: Double
+    let rules: String?
+    let admin: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case user, profile, songs, untagged, users, ai, rules, admin
+        case maxSongs = "max_songs"
+        case usageMonth = "usage_month"
+    }
+
+    /// The families a library search is split over: the top twelve, without
+    /// the catch-all.
+    var splitFamilies: [FamilyShare] {
+        Array(profile.filter { $0.family != "Other" }.prefix(12))
+    }
+
+    struct SplitShare: Identifiable {
+        let family: FamilyShare
+        let count: Int
+        var id: String { family.family }
+    }
+
+    /// Songs per family for `count` - largest remainder, like the server.
+    func split(_ count: Int) -> [SplitShare] {
+        let fams = splitFamilies
+        let total = fams.reduce(0) { $0 + $1.share }
+        guard total > 0, count > 0 else { return [] }
+        let raw = fams.map { Double(count) * $0.share / total }
+        var out = raw.map { Int($0) }
+        var rest = count - out.reduce(0, +)
+        for i in raw.indices.sorted(by: { raw[$0] - Double(out[$0]) > raw[$1] - Double(out[$1]) })
+        where rest > 0 {
+            out[i] += 1
+            rest -= 1
+        }
+        return zip(fams, out).filter { $0.1 > 0 }.map { SplitShare(family: $0.0, count: $0.1) }
+    }
+}
+
+struct DiscoverPick: Codable, Hashable {
+    let artist: String
+    let title: String
+    let family: String?
+}
+
+/// The open search or preview of one Navidrome account.
+struct ExpandState: Codable {
+    let running: Bool?
+    let user: String?
+    let count: Int?
+    let picks: [DiscoverPick]?
+    let cost: Double?
+    let queued: Int?
+    let progress: Double?
+    let error: String?
+    let log: [JSONValue]?
+
+    var isRunning: Bool { running ?? false }
+
+    /// The server logs `{k: key, ...}`; previews from before 2.0 kept text.
+    var logLines: [String] {
+        (log ?? []).map { entry in
+            switch entry {
+            case .string(let text):
+                return text
+            case .object(let fields):
+                let key = fields["k"]?.editableText ?? ""
+                func v(_ name: String) -> String { fields[name]?.editableText ?? "" }
+                switch key {
+                case "split":
+                    return String(format: NSLocalizedString("Split: %@", comment: "discover log"), v("split"))
+                case "artists":
+                    return String(format: NSLocalizedString("%@: %@ artists", comment: "discover log"),
+                                  FamilyShare.display(v("fam")), v("n"))
+                case "none":
+                    return String(format: NSLocalizedString("%@: no candidates found", comment: "discover log"),
+                                  FamilyShare.display(v("fam")))
+                case "chosen":
+                    return String(format: NSLocalizedString("%@: %@ of %@ candidates chosen", comment: "discover log"),
+                                  FamilyShare.display(v("fam")), v("n"), v("of"))
+                case "done":
+                    return String(format: NSLocalizedString("Done: %@ suggestions", comment: "discover log"), v("n"))
+                default:
+                    return key
+                }
+            default:
+                return entry.editableText
+            }
+        }
+    }
+}
+
+/// One AI playlist definition (`/api/discover/playlists`).
+struct DiscoverPlaylist: Codable, Identifiable, Hashable {
+    let id: String
+    let kind: String
+    let user: String
+    let genre: String?
+    let prompt: String?
+    let title: String?
+    let size: Int?
+    let schedule: String?
+    let lastRun: Double?
+    let lastTitle: String?
+    let lastCount: Int?
+    let lastError: String?
+    let lastNote: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, user, genre, prompt, title, size, schedule
+        case lastRun = "last_run"
+        case lastNote = "last_note"
+        case lastTitle = "last_title"
+        case lastCount = "last_count"
+        case lastError = "last_error"
+    }
+
+    var displayTitle: String {
+        if let t = lastTitle, !t.isEmpty { return t }
+        if let t = title, !t.isEmpty { return t }
+        return DiscoverKind(rawValue: kind)?.title ?? kind
+    }
+}
+
+struct DiscoverPlaylistsResponse: Codable {
+    let playlists: [DiscoverPlaylist]
+    let noAIKinds: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case playlists
+        case noAIKinds = "no_ai_kinds"
+    }
+}
+
+struct DiscoverPlaylistCreated: Codable {
+    let playlist: DiscoverPlaylist
+    let jobID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case playlist
+        case jobID = "job_id"
+    }
+}
+
+enum DiscoverKind: String, CaseIterable, Identifiable {
+    case genre, prompt, monthly, weekly, rediscover, rotation
+
+    var id: String { rawValue }
+
+    /// Built from listening data alone - these work without Claude.
+    var needsAI: Bool { self != .rediscover && self != .rotation }
+
+    var title: String {
+        switch self {
+        case .genre: return NSLocalizedString("Top genre", comment: "playlist kind")
+        case .prompt: return NSLocalizedString("Free text", comment: "playlist kind")
+        case .monthly: return NSLocalizedString("Monthly mix", comment: "playlist kind")
+        case .weekly: return NSLocalizedString("Weekly discoveries", comment: "playlist kind")
+        case .rediscover: return NSLocalizedString("Rediscovered", comment: "playlist kind")
+        case .rotation: return NSLocalizedString("Heavy rotation", comment: "playlist kind")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .genre: return NSLocalizedString("Your favourite songs of a genre, plus new ones that fit", comment: "")
+        case .prompt: return NSLocalizedString("Describe a mood or occasion", comment: "")
+        case .monthly: return NSLocalizedString("Your sound this month, topped up with new songs", comment: "")
+        case .weekly: return NSLocalizedString("Only songs you have never played", comment: "")
+        case .rediscover: return NSLocalizedString("Old favourites unplayed for 90 days", comment: "")
+        case .rotation: return NSLocalizedString("Your top songs of the last 30 days", comment: "")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .genre: return "star"
+        case .prompt: return "text.quote"
+        case .monthly: return "calendar"
+        case .weekly: return "sparkles"
+        case .rediscover: return "clock.arrow.circlepath"
+        case .rotation: return "repeat"
+        }
+    }
+
+    /// What the web page preselects for the kind.
+    var defaultSchedule: String {
+        switch self {
+        case .monthly: return "monthly"
+        case .weekly, .rotation: return "weekly"
+        default: return "once"
+        }
+    }
+}
+
+/// A library-growth run: every package of 40 adds to it.
+struct DiscoverRun: Codable, Identifiable {
+    let id: String
+    let user: String?
+    let account: String?
+    let total: Int
+    let packages: Int
+    let donePackages: Int
+    let checked: Int
+    let loaded: Int
+    let missing: Int
+    let finished: Double?
+    let currentStarted: Double?
+    let packageTimes: [Double]?
+    let stalled: Bool?
+    let waiting: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, user, account, total, packages, checked, loaded, missing, finished, stalled, waiting
+        case donePackages = "done_packages"
+        case currentStarted = "current_started"
+        case packageTimes = "package_times"
+    }
+
+    var fraction: Double { total > 0 ? Double(checked) / Double(total) : 0 }
+    var isFinished: Bool { finished != nil }
+    var isStalled: Bool { stalled ?? false }
+    var isWaiting: Bool { waiting ?? false }
+
+    /// When the run should be through, from the average package time.
+    var eta: Date? {
+        guard !isFinished, !isStalled, !isWaiting,
+              let times = packageTimes, !times.isEmpty else { return nil }
+        let avg = times.reduce(0, +) / Double(times.count)
+        var left = Double(packages - donePackages) * avg
+        if let started = currentStarted {
+            left -= min(Date().timeIntervalSince1970 - started, avg)
+        }
+        return Date().addingTimeInterval(max(left, 0))
+    }
+}
+
+struct DiscoverRunsResponse: Codable {
+    let runs: [DiscoverRun]
+}
+
+struct DiscoverJobEvents: Codable {
+    let events: [JobEvent]
+    let gone: Bool?
+}
+
+// MARK: - Navidrome playlists (admin, server 1.9)
+
+struct NDPlaylist: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let comment: String
+    let ownerId: String
+    let ownerName: String
+    let isPublic: Bool
+    let file: String
+    let smart: Bool
+    let nightshift: Bool
+    let songCount: Int
+    let duration: Double
+    let updatedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, comment, ownerId, ownerName, file, smart, nightshift,
+             songCount, duration, updatedAt
+        case isPublic = "public"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        comment = try c.decodeIfPresent(String.self, forKey: .comment) ?? ""
+        ownerId = try c.decodeIfPresent(String.self, forKey: .ownerId) ?? ""
+        ownerName = try c.decodeIfPresent(String.self, forKey: .ownerName) ?? ""
+        isPublic = try c.decodeIfPresent(Bool.self, forKey: .isPublic) ?? false
+        file = try c.decodeIfPresent(String.self, forKey: .file) ?? ""
+        smart = try c.decodeIfPresent(Bool.self, forKey: .smart) ?? false
+        nightshift = try c.decodeIfPresent(Bool.self, forKey: .nightshift) ?? false
+        songCount = try c.decodeIfPresent(Int.self, forKey: .songCount) ?? 0
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+    }
+
+    var durationText: String {
+        let minutes = Int(duration) / 60
+        return minutes >= 60 ? String(format: "%d h %02d min", minutes / 60, minutes % 60)
+                             : "\(minutes) min"
+    }
+}
+
+struct NDPlaylistUser: Codable, Hashable, Identifiable {
+    let id: String
+    let userName: String
+}
+
+struct NDPlaylistsResponse: Codable {
+    let playlists: [NDPlaylist]
+    let users: [NDPlaylistUser]
+}
+
+struct NDPlaylistUpdate: Codable {
+    let playlist: NDPlaylist
+}
+
+struct NDPlaylistDeleted: Codable {
+    let moved: String?
+    let error: String?
 }

@@ -34,8 +34,10 @@ struct JobStatusView: View {
             }
 
             if let queue = monitor.queue, !queue.pending.isEmpty {
-                Text(String(format: NSLocalizedString("%d job(s) waiting", comment: ""),
-                            queue.pending.count))
+                Text(queue.pending.count == 1
+                     ? NSLocalizedString("1 job waiting", comment: "")
+                     : String(format: NSLocalizedString("%d jobs waiting", comment: ""),
+                              queue.pending.count))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -62,7 +64,7 @@ struct JobStatusView: View {
         case .idle: return NSLocalizedString("Idle", comment: "")
         case .queued(let position):
             return position > 0
-                ? String(format: NSLocalizedString("Queued – %d job(s) ahead", comment: ""), position)
+                ? String(format: NSLocalizedString("Queued – %d ahead", comment: ""), position)
                 : NSLocalizedString("Starting …", comment: "")
         case .running: return NSLocalizedString("Running", comment: "")
         case .finished(let message): return message

@@ -175,6 +175,7 @@ struct AccentPicker: View {
 struct UsersView: View {
     @EnvironmentObject private var session: Session
     @State private var users: [NightshiftUser] = []
+    @State private var accounts: [String] = []
     @State private var errorMessage: String?
     @State private var showCreate = false
     @State private var passwordTarget: String?
@@ -193,6 +194,9 @@ struct UsersView: View {
                              : NSLocalizedString("User", comment: ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if !accounts.isEmpty {
+                            accountMenu(user)
+                        }
                     }
                     Spacer()
                     Button {
@@ -231,10 +235,45 @@ struct UsersView: View {
         }
     }
 
+    /// The Navidrome account Discover uses for this login: the one of the
+    /// same name unless an admin picks another.
+    private func accountMenu(_ user: NightshiftUser) -> some View {
+        let same = accounts.first { $0.lowercased() == user.username.lowercased() }
+        let automatic = same.map {
+            String(format: NSLocalizedString("Automatic (%@)", comment: ""), $0)
+        } ?? NSLocalizedString("None (no account of that name)", comment: "")
+        let current = (user.navidromeUser ?? "").isEmpty ? automatic : user.navidromeUser!
+        return Menu {
+            Button(automatic) { Task { await setAccount(user, "") } }
+            ForEach(accounts, id: \.self) { account in
+                Button(account) { Task { await setAccount(user, account) } }
+            }
+        } label: {
+            Label(String(format: NSLocalizedString("Navidrome: %@", comment: ""), current),
+                  systemImage: "music.note.house")
+                .font(.caption)
+        }
+    }
+
+    private func setAccount(_ user: NightshiftUser, _ account: String) async {
+        guard let client = session.client else { return }
+        do {
+            try await client.setNavidromeAccount(username: user.username, account: account)
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func load() async {
         guard let client = session.client else { return }
-        do { users = try await client.users() }
-        catch { errorMessage = error.localizedDescription }
+        do {
+            let res = try await client.usersWithAccounts()
+            users = res.users
+            accounts = res.navidromeAccounts ?? []
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func delete(_ user: NightshiftUser) async {

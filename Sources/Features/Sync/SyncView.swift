@@ -1,38 +1,36 @@
 import SwiftUI
 
 /// Playlists the nightly job keeps up to date – the app's view of the sync
-/// registry plus spotDL's own sync files.
+/// registry plus spotDL's own sync files. Shown inside the Playlists tab.
 struct SyncView: View {
     @EnvironmentObject private var session: Session
     @StateObject private var model = SyncModel()
     @State private var editing: SyncItem?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if model.isLoading && model.items.isEmpty {
-                    ProgressView()
-                } else if model.items.isEmpty {
-                    ContentUnavailableCompat(
-                        title: "Nothing in sync",
-                        message: "Enable Keep in sync while downloading a playlist and it will show up here.",
-                        systemImage: "arrow.triangle.2.circlepath")
-                } else {
-                    list
-                }
+        Group {
+            if model.isLoading && model.items.isEmpty {
+                ProgressView()
+            } else if model.items.isEmpty {
+                ContentUnavailableCompat(
+                    title: "Nothing in sync",
+                    message: "Enable Keep in sync while downloading a playlist and it will show up here.",
+                    systemImage: "arrow.triangle.2.circlepath")
+            } else {
+                list
             }
-            .navigationTitle("Sync")
-            // No reload button: pull-to-refresh covers it, and a button up there
-            // reads like it would trigger a sync, which is the Nightly tab's job.
-            .refreshable { await model.load(session: session) }
-            .task { await model.load(session: session) }
-            .sheet(item: $editing) { item in
-                SyncItemEditor(item: item) { name, owner, isPublic in
-                    await model.updateMeta(item: item, name: name, owner: owner,
-                                           isPublic: isPublic, session: session)
-                }
-                .environmentObject(session)
+        }
+        // No reload button: pull-to-refresh covers it, and a button up there
+        // reads like it would trigger a sync, which is the nightly run's job.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .refreshable { await model.load(session: session) }
+        .task { await model.load(session: session) }
+        .sheet(item: $editing) { item in
+            SyncItemEditor(item: item) { name, owner, isPublic in
+                await model.updateMeta(item: item, name: name, owner: owner,
+                                       isPublic: isPublic, session: session)
             }
+            .environmentObject(session)
         }
     }
 

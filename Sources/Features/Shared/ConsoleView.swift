@@ -14,7 +14,7 @@ enum LogKind {
         if line.hasPrefix("=== DONE") || line.hasPrefix("✓") { return .ok }
         if lower.contains("no results found") || lower.contains("lookuperror")
             || lower.contains("could not be downloaded") { return .warning }
-        if isCount(line) { return .plain }
+        if isCount(line) || isRecovery(line) { return .plain }
         // Plain "error" also hides inside words that mean nothing here:
         // a track by "Absolute Terror" turned a clean run red, and the
         // server then repeated the invented entry in its closing summary,
@@ -28,6 +28,27 @@ enum LogKind {
                           options: .regularExpression) != nil { return .error }
         if lower.contains("downloaded") { return .ok }
         return .plain
+    }
+
+    /// A run repairing itself is not a failure: the cookie fallback
+    /// ("⚠ 40 track(s) refused while signed in – retrying without cookies",
+    /// since 2.0 "↻ … retrying those with cookies"), an attempt that is about
+    /// to be retried, and the framed traceback spotDL passes through from a
+    /// failed child. The server leaves these out of its error count; counting
+    /// them here made a run that fetched every track say "1 error" on the
+    /// phone but not in the browser.
+    private static func isRecovery(_ line: String) -> Bool {
+        var body = Substring(line).drop { $0 == " " || $0 == "\t" }
+        if body.first == "[", let close = body.firstIndex(of: "]") {
+            body = body[body.index(after: close)...].drop { $0 == " " }
+        }
+        if body.first == "|" || body.first.map({ "│╰╭┌└─❱".contains($0) }) == true { return true }
+        let text = String(body)
+        return text.hasPrefix("↻")
+            || text.range(of: #"retrying (those )?with(out)? cookies"#,
+                          options: [.regularExpression, .caseInsensitive]) != nil
+            || text.range(of: #"attempt \d+ (failed|/)"#,
+                          options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// `[2026-08-29 03:11:28]   Playlists failed:     0` — a closing statistic.

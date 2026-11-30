@@ -89,6 +89,16 @@ struct ConfigField: Identifiable {
     /// The server replaces stored secrets with a sentinel instead of shipping
     /// them to the client.
     var isSecret: Bool {
+        if case .string(let value) = original {
+            // An empty key or password is still one: typed in the clear it
+            // would sit on the screen for anyone looking over a shoulder.
+            return value == "__SET__"
+                || ["password", "api_key", "ntfy_token"].contains(key)
+        }
+        return false
+    }
+
+    private var hasStoredSecret: Bool {
         if case .string(let value) = original { return value == "__SET__" }
         return false
     }
@@ -101,7 +111,7 @@ struct ConfigField: Identifiable {
     }
 
     var secretPlaceholder: String {
-        NSLocalizedString("unchanged", comment: "placeholder for a stored secret")
+        hasStoredSecret ? NSLocalizedString("unchanged", comment: "placeholder for a stored secret") : ""
     }
 
     var label: String {
@@ -125,7 +135,13 @@ struct ConfigSection: Identifiable {
     var fields: [ConfigField]
 
     var id: String { name }
-    var title: String { name.replacingOccurrences(of: "_", with: " ").capitalized }
+    var title: String {
+        switch name {
+        case "ai": return "AI (Claude)"
+        case "discover": return NSLocalizedString("Discover", comment: "")
+        default: return name.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
 }
 
 @MainActor
@@ -137,7 +153,8 @@ final class ConfigModel: ObservableObject {
 
     /// Order the web settings page uses; unknown sections follow alphabetically.
     private static let sectionOrder = ["server", "library", "downloads", "nightly",
-                                       "sync", "navidrome", "beets", "logging"]
+                                       "sync", "navidrome", "beets", "ai", "discover",
+                                       "notifications", "logging"]
 
     var hasChanges: Bool {
         sections.contains { $0.fields.contains(where: \.isChanged) }

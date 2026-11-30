@@ -82,7 +82,7 @@ final class JobMonitor: ObservableObject {
         state = job.position > 0 ? .queued(job.position) : .running
         if job.position > 0 {
             statusMessage = String(
-                format: NSLocalizedString("Queued – %d job(s) ahead", comment: ""),
+                format: NSLocalizedString("Queued – %d ahead", comment: ""),
                 job.position)
         }
         if let count = job.trackCount {
@@ -164,6 +164,18 @@ final class JobMonitor: ObservableObject {
         } catch {
             // A missing log is normal on a fresh server – stay quiet.
         }
+        await refreshQueue()
+    }
+
+    /// A finished run stops the polling. Discover queues one job per package
+    /// of 40, so without this the screen stayed on "Done" of the last package
+    /// until it was opened again. Called every few seconds while the screen is
+    /// visible; cheap when nothing new has started.
+    func pickUpNext() async {
+        guard !state.isBusy, streamTask == nil, let client else { return }
+        guard let log = try? await fetchLog(client), log.isRunning else { return }
+        applyLogState(log)
+        startPolling()
         await refreshQueue()
     }
 

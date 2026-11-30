@@ -36,6 +36,8 @@ final class Session: ObservableObject {
     var isAdmin: Bool { me?.isAdmin ?? false }
     var syncEnabled: Bool { me?.syncEnabled ?? false }
     var navidromeEnabled: Bool { me?.navidromeEnabled ?? false }
+    /// Nil on servers before 2.0, which have no Discover page at all.
+    var discoverAllowed: Bool { me?.discoverAllowed ?? false }
 
     private init() {
         serverAddress = UserDefaults.standard.string(forKey: Self.addressKey) ?? ""
