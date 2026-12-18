@@ -253,6 +253,7 @@
 "Wait between attempts (seconds)" = "Pause zwischen Versuchen (Sekunden)";
 "YouTube cookie file" = "YouTube-Cookie-Datei";
 "SoundCloud cookie file" = "SoundCloud-Cookie-Datei";
+"Retry refused tracks signed in" = "Abgewiesene Titel auch angemeldet versuchen";
 "Schedule (cron syntax)" = "Zeitplan (Cron-Syntax)";
 "Timeout per playlist (seconds)" = "Timeout pro Playlist (Sekunden)";
 "Attempts per playlist" = "Versuche pro Playlist";
@@ -267,6 +268,8 @@
 "Navidrome URL" = "Navidrome-URL";
 "Service user" = "Service-Benutzer";
 "Make new playlists public by default" = "Neue Playlists standardmäßig öffentlich";
+"Sign in with the Navidrome password" = "Anmelden mit dem Navidrome-Passwort";
+"Create missing accounts at the first sign-in" = "Fehlende Konten bei der ersten Anmeldung anlegen";
 "Import checks" = "Import-Prüfungen";
 "Seconds between import checks" = "Sekunden zwischen Import-Prüfungen";
 "Use Claude" = "Claude verwenden";
@@ -283,9 +286,12 @@
 "Log folder" = "Protokollordner";
 "When running in Docker, keep this at /music. To use a different folder, change the volume mapping in docker-compose.yml (e.g. /your/path:/music)." = "Im Docker-Betrieb hier /music stehen lassen. Um einen anderen Ordner zu nutzen, passe das Volume in der docker-compose.yml an (z. B. /dein/pfad:/music).";
 "Must be a path inside the container – ideally below /config." = "Muss ein Pfad im Container sein – am besten unterhalb von /config.";
+"A track YouTube refuses is tried again, by turns without and with the cookie file. Turn this off when the signed-in session is served nothing: every attempt then runs without sign-in. Age-restricted videos need it on." = "Weist YouTube einen Titel ab, wird er erneut versucht – abwechselnd ohne und mit der Cookie-Datei. Ausschalten, wenn YouTube der angemeldeten Sitzung nichts ausliefert: Dann läuft jeder Versuch ohne Anmeldung. Altersbeschränkte Videos brauchen die Anmeldung.";
 "e.g. 0 23 * * * = daily at 23:00" = "z. B. 0 23 * * * = täglich 23:00";
 "When off, songs that disappear from the Spotify playlist are also deleted from your library during the nightly sync." = "Wenn aus: Songs, die aus der Spotify-Playlist verschwinden, werden beim nächtlichen Sync auch aus deiner Bibliothek gelöscht.";
 "How often Nightshift looks for a new playlist in Navidrome before giving up." = "Wie oft Nightshift nach einer neuen Playlist in Navidrome schaut, bevor es aufgibt.";
+"People can sign in to Nightshift with the name and password of their Navidrome account. They get the Nightshift account of the same name, or the one linked to it under Users. Nightshift asks Navidrome and stores nothing." = "Man kann sich bei Nightshift mit Name und Passwort des Navidrome-Kontos anmelden. Angemeldet wird das Nightshift-Konto gleichen Namens oder das unter „Benutzer“ damit verknüpfte. Nightshift fragt bei Navidrome nach und speichert nichts.";
+"A Navidrome account without a Nightshift account gets one of the same name, as a regular user, the first time it signs in. Without this, only people who already have a Nightshift account can sign in with their Navidrome password." = "Ein Navidrome-Konto ohne Nightshift-Konto bekommt bei der ersten Anmeldung eines mit gleichem Namen, als normaler Benutzer. Ohne diesen Schalter kann sich nur mit dem Navidrome-Passwort anmelden, wer schon ein Nightshift-Konto hat.";
 "For missing genres in the nightly run and for the Discover tab." = "Für fehlende Genres im Nachtlauf und für den Reiter „Entdecken“.";
 "Create one at console.anthropic.com (starts with sk-ant-). Best with a spending limit of its own." = "Unter console.anthropic.com anlegen (beginnt mit sk-ant-). Am besten mit eigenem Ausgabenlimit.";
 "Instead of the key itself: a file inside the container that holds it." = "Statt des Schlüssels selbst: eine Datei im Container, die ihn enthält.";

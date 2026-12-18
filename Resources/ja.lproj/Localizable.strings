@@ -248,6 +248,7 @@
 "Wait between attempts (seconds)" = "試行間の待機（秒）";
 "YouTube cookie file" = "YouTube Cookie ファイル";
 "SoundCloud cookie file" = "SoundCloud Cookie ファイル";
+"Retry refused tracks signed in" = "拒否された曲をログイン状態で再試行";
 "Schedule (cron syntax)" = "スケジュール（cron 形式）";
 "Timeout per playlist (seconds)" = "プレイリストごとのタイムアウト（秒）";
 "Attempts per playlist" = "プレイリストごとの試行回数";
@@ -262,6 +263,8 @@
 "Navidrome URL" = "Navidrome の URL";
 "Service user" = "サービスユーザー";
 "Make new playlists public by default" = "新しいプレイリストをデフォルトで公開";
+"Sign in with the Navidrome password" = "Navidrome のパスワードでログイン";
+"Create missing accounts at the first sign-in" = "初回ログイン時にアカウントを自動作成";
 "Import checks" = "インポート確認の回数";
 "Seconds between import checks" = "インポート確認の間隔（秒）";
 "Use Claude" = "Claude を使う";
@@ -278,9 +281,12 @@
 "Log folder" = "ログフォルダー";
 "When running in Docker, keep this at /music. To use a different folder, change the volume mapping in docker-compose.yml (e.g. /your/path:/music)." = "Docker では /music のままにしてください。別のフォルダを使うには docker-compose.yml のボリューム設定を変更します（例：/your/path:/music）。";
 "Must be a path inside the container – ideally below /config." = "コンテナ内のパスである必要があります（/config 以下を推奨）。";
+"A track YouTube refuses is tried again, by turns without and with the cookie file. Turn this off when the signed-in session is served nothing: every attempt then runs without sign-in. Age-restricted videos need it on." = "YouTube に拒否された曲は、Cookie ファイルなしとありを交互に切り替えて再試行します。ログイン状態で何も配信されないときはオフにしてください。その場合、すべての試行がログインなしで行われます。年齢制限のある動画にはオンが必要です。";
 "e.g. 0 23 * * * = daily at 23:00" = "例：0 23 * * * = 毎日 23:00";
 "When off, songs that disappear from the Spotify playlist are also deleted from your library during the nightly sync." = "オフにすると、Spotify のプレイリストから消えた曲は夜間同期でライブラリからも削除されます。";
 "How often Nightshift looks for a new playlist in Navidrome before giving up." = "Nightshift が Navidrome で新しいプレイリストを探す回数。これを超えると諦めます。";
+"People can sign in to Nightshift with the name and password of their Navidrome account. They get the Nightshift account of the same name, or the one linked to it under Users. Nightshift asks Navidrome and stores nothing." = "Navidrome アカウントの名前とパスワードで Nightshift にログインできます。同じ名前の Nightshift アカウント、または「ユーザー」で関連付けたアカウントとしてログインします。Nightshift は Navidrome に確認するだけで、何も保存しません。";
+"A Navidrome account without a Nightshift account gets one of the same name, as a regular user, the first time it signs in. Without this, only people who already have a Nightshift account can sign in with their Navidrome password." = "Nightshift アカウントのない Navidrome アカウントには、初回ログイン時に同じ名前の一般ユーザーアカウントが作成されます。オフの場合、Navidrome のパスワードでログインできるのは、すでに Nightshift アカウントを持つ人だけです。";
 "For missing genres in the nightly run and for the Discover tab." = "夜間処理で足りないジャンルを補うためと、ディスカバータブのために使います。";
 "Create one at console.anthropic.com (starts with sk-ant-). Best with a spending limit of its own." = "console.anthropic.com で作成します(sk-ant- で始まります)。専用の利用上限を付けるのがおすすめです。";
 "Instead of the key itself: a file inside the container that holds it." = "キーそのものの代わりに、キーを含むコンテナ内のファイル。";

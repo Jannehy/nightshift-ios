@@ -248,6 +248,7 @@
 "Wait between attempts (seconds)" = "Пауза между попытками (секунды)";
 "YouTube cookie file" = "Файл cookies YouTube";
 "SoundCloud cookie file" = "Файл cookies SoundCloud";
+"Retry refused tracks signed in" = "Повторять отклонённые треки со входом";
 "Schedule (cron syntax)" = "Расписание (cron-синтаксис)";
 "Timeout per playlist (seconds)" = "Лимит на плейлист (секунды)";
 "Attempts per playlist" = "Попыток на плейлист";
@@ -262,6 +263,8 @@
 "Navidrome URL" = "Адрес Navidrome";
 "Service user" = "Сервисный пользователь";
 "Make new playlists public by default" = "Делать новые плейлисты публичными по умолчанию";
+"Sign in with the Navidrome password" = "Вход с паролем Navidrome";
+"Create missing accounts at the first sign-in" = "Создавать недостающие учётные записи при первом входе";
 "Import checks" = "Проверки импорта";
 "Seconds between import checks" = "Секунд между проверками импорта";
 "Use Claude" = "Использовать Claude";
@@ -278,9 +281,12 @@
 "Log folder" = "Папка журналов";
 "When running in Docker, keep this at /music. To use a different folder, change the volume mapping in docker-compose.yml (e.g. /your/path:/music)." = "В Docker оставьте здесь /music. Чтобы использовать другую папку, измените том в docker-compose.yml (например, /ваш/путь:/music).";
 "Must be a path inside the container – ideally below /config." = "Должен быть путь внутри контейнера — лучше всего в /config.";
+"A track YouTube refuses is tried again, by turns without and with the cookie file. Turn this off when the signed-in session is served nothing: every attempt then runs without sign-in. Age-restricted videos need it on." = "Трек, который YouTube отклонил, загружается повторно — поочерёдно без файла cookie и с ним. Выключите, если сеансу со входом ничего не отдают: тогда каждая попытка идёт без входа. Для видео с возрастным ограничением вход нужен.";
 "e.g. 0 23 * * * = daily at 23:00" = "напр. 0 23 * * * = ежедневно в 23:00";
 "When off, songs that disappear from the Spotify playlist are also deleted from your library during the nightly sync." = "Если выключено, треки, исчезнувшие из плейлиста Spotify, удаляются и из вашей библиотеки при ночной синхронизации.";
 "How often Nightshift looks for a new playlist in Navidrome before giving up." = "Сколько раз Nightshift ищет новый плейлист в Navidrome, прежде чем сдаться.";
+"People can sign in to Nightshift with the name and password of their Navidrome account. They get the Nightshift account of the same name, or the one linked to it under Users. Nightshift asks Navidrome and stores nothing." = "В Nightshift можно входить с именем и паролем учётной записи Navidrome. Вход выполняется в учётную запись Nightshift с тем же именем или в связанную с ней в разделе «Пользователи». Nightshift спрашивает Navidrome и ничего не сохраняет.";
+"A Navidrome account without a Nightshift account gets one of the same name, as a regular user, the first time it signs in. Without this, only people who already have a Nightshift account can sign in with their Navidrome password." = "Учётная запись Navidrome без учётной записи Nightshift получает при первом входе запись с тем же именем и правами обычного пользователя. Без этой опции войти с паролем Navidrome может только тот, у кого уже есть учётная запись Nightshift.";
 "For missing genres in the nightly run and for the Discover tab." = "Для недостающих жанров в ночном запуске и для вкладки «Открытия».";
 "Create one at console.anthropic.com (starts with sk-ant-). Best with a spending limit of its own." = "Создай его на console.anthropic.com (начинается с sk-ant-). Лучше с отдельным лимитом расходов.";
 "Instead of the key itself: a file inside the container that holds it." = "Вместо самого ключа: файл в контейнере, который его содержит.";
