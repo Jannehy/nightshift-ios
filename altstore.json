@@ -29,6 +29,15 @@
       ],
       "versions": [
         {
+          "version": "1.2.1",
+          "buildVersion": "10",
+          "date": "2026-12-18",
+          "localizedDescription": "Nightshift 1.2.1.",
+          "downloadURL": "https://github.com/Jannehy/nightshift-ios/releases/download/v1.2.1/Nightshift.ipa",
+          "size": 748687,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.2.0",
           "buildVersion": "9",
           "date": "2026-11-30",
