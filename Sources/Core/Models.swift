@@ -19,7 +19,7 @@ struct NightshiftUser: Codable, Hashable, Identifiable {
 }
 
 /// `/api/me` – everything the UI needs to decide what to show.
-struct MeInfo: Codable {
+struct MeInfo: Codable, Equatable {
     let user: NightshiftUser
     let isAdmin: Bool
     let syncEnabled: Bool
@@ -188,7 +188,7 @@ struct QueueEntry: Codable, Hashable, Identifiable {
     }
 }
 
-struct QueueStatus: Codable {
+struct QueueStatus: Codable, Equatable {
     let running: QueueEntry?
     let pending: [QueueEntry]
 
@@ -443,7 +443,7 @@ enum JSONValue: Codable, Hashable {
 /// cookie claimed 294 days left was already being turned away after six,
 /// because the site revokes sessions long before the stamps run out. The
 /// server therefore checks against the site itself and reports `signedIn`.
-struct CookieStatus: Decodable, Identifiable {
+struct CookieStatus: Decodable, Identifiable, Equatable {
     let kind: String
     let state: String
     let daysLeft: Double?
@@ -494,7 +494,7 @@ struct FamilyShare: Codable, Hashable, Identifiable {
 }
 
 /// `/api/discover/profile` – the listening profile plus what the page needs.
-struct DiscoverProfile: Codable {
+struct DiscoverProfile: Codable, Equatable {
     let user: String
     let profile: [FamilyShare]
     let songs: Int
@@ -548,7 +548,7 @@ struct DiscoverPick: Codable, Hashable {
 }
 
 /// The open search or preview of one Navidrome account.
-struct ExpandState: Codable {
+struct ExpandState: Codable, Equatable {
     let running: Bool?
     let user: String?
     let count: Int?
@@ -700,7 +700,7 @@ enum DiscoverKind: String, CaseIterable, Identifiable {
 }
 
 /// A library-growth run: every package of 40 adds to it.
-struct DiscoverRun: Codable, Identifiable {
+struct DiscoverRun: Codable, Identifiable, Equatable {
     let id: String
     let user: String?
     let account: String?

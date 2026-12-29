@@ -25,7 +25,7 @@ struct DiscoverView: View {
                             ErrorBanner(message: error) { model.errorMessage = nil }
                         }
                         ProfileCard(profile: profile)
-                        RulesCard(model: model)
+                        RulesCard(rules: model.rules, save: model.saveRules)
                         ExpandCard(model: model, profile: profile)
                         DiscoverRunsCard(runs: runs.runs)
                         PlaylistsCard(model: model, profile: profile)
@@ -83,16 +83,29 @@ struct DiscoverView: View {
 // MARK: - Model
 
 @MainActor
+final class RulesDraft: ObservableObject {
+    @Published var text = ""
+    @Published var isSaved = false
+}
+
+/// How many new songs to ask for.
+@MainActor
+final class SongWish: ObservableObject {
+    @Published var count = 100
+}
+
+@MainActor
 final class DiscoverModel: ObservableObject {
     @Published private(set) var profile: DiscoverProfile?
     @Published private(set) var expand: ExpandState?
     @Published private(set) var playlists: [DiscoverPlaylist] = []
     @Published var denied: String?
     @Published var errorMessage: String?
-    @Published var rules = ""
-    @Published var rulesSaved = false
-    @Published var count = 100
     @Published var playlistStatus: String?
+    /// What the finger and the keyboard change is kept apart: the page does
+    /// not have to be built again for every step and every letter.
+    let rules = RulesDraft()
+    let wish = SongWish()
     @Published private(set) var account: String?
 
     private var session: Session?
@@ -105,11 +118,12 @@ final class DiscoverModel: ObservableObject {
         guard let client else { return }
         do {
             let p = try await client.discoverProfile(user: account)
-            if profile?.user != p.user { rules = p.rules ?? "" }
-            profile = p
-            account = p.user
-            denied = nil
-            count = min(max(count, 0), p.maxSongs)
+            if profile?.user != p.user { rules.text = p.rules ?? "" }
+            if profile != p { profile = p }
+            if account != p.user { account = p.user }
+            if denied != nil { denied = nil }
+            let count = min(max(wish.count, 0), p.maxSongs)
+            if wish.count != count { wish.count = count }
         } catch APIError.unauthorized {
             await session.handleUnauthorized()
             return
@@ -120,8 +134,9 @@ final class DiscoverModel: ObservableObject {
             errorMessage = error.localizedDescription
             return
         }
-        await loadExpand()
-        await loadPlaylists()
+        async let first: Void = loadExpand()
+        async let second: Void = loadPlaylists()
+        _ = await (first, second)
     }
 
     func switchAccount(_ name: String, session: Session) async {
@@ -136,8 +151,8 @@ final class DiscoverModel: ObservableObject {
     func saveRules() async {
         guard let client else { return }
         do {
-            rules = try await client.saveDiscoverRules(rules, user: account)
-            rulesSaved = true
+            rules.text = try await client.saveDiscoverRules(rules.text, user: account)
+            rules.isSaved = true
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -147,7 +162,8 @@ final class DiscoverModel: ObservableObject {
 
     func loadExpand() async {
         guard let client else { return }
-        expand = try? await client.expandState(user: account)
+        let state = try? await client.expandState(user: account)
+        if state != expand { expand = state }
         if expand?.isRunning == true { pollExpand() }
     }
 
@@ -158,7 +174,7 @@ final class DiscoverModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 guard let self, let client = self.client else { return }
                 guard let state = try? await client.expandState(user: self.account) else { continue }
-                self.expand = state
+                if state != self.expand { self.expand = state }
                 if !state.isRunning { return }
             }
         }
@@ -167,7 +183,7 @@ final class DiscoverModel: ObservableObject {
     func startExpand() async {
         guard let client else { return }
         do {
-            try await client.startExpand(count: count, user: account)
+            try await client.startExpand(count: wish.count, user: account)
             await loadExpand()
             pollExpand()
         } catch {
@@ -195,7 +211,7 @@ final class DiscoverModel: ObservableObject {
 
     func loadPlaylists() async {
         guard let client else { return }
-        if let res = try? await client.discoverPlaylists(user: account) {
+        if let res = try? await client.discoverPlaylists(user: account), res.playlists != playlists {
             playlists = res.playlists
         }
     }
@@ -323,12 +339,9 @@ private struct ProfileCard: View {
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.primary.opacity(0.08))
-                                Capsule().fill(Color.accentColor)
-                                    .frame(width: geo.size.width * fam.share / max(maxShare, 0.0001))
-                            }
+                        ZStack {
+                            Capsule().fill(Color.primary.opacity(0.08))
+                            ShareBar(share: fam.share / max(maxShare, 0.0001)).fill(Color.accentColor)
                         }
                         .frame(height: 6)
                         if !fam.artists.isEmpty {
@@ -349,24 +362,25 @@ private struct ProfileCard: View {
 }
 
 private struct RulesCard: View {
-    @ObservedObject var model: DiscoverModel
+    @ObservedObject var rules: RulesDraft
+    let save: () async -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
         Card(title: "Your rules",
              subtitle: "Claude follows them for every selection: new songs for the library and every playlist Claude puts together.") {
             ZStack(alignment: .topLeading) {
-                if model.rules.isEmpty {
+                if rules.text.isEmpty {
                     Text("e.g. no carnival or schlager songs, German songs only now and then")
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 8)
                 }
-                TextEditor(text: $model.rules)
+                TextEditor(text: $rules.text)
                     .focused($focused)
                     .frame(minHeight: 80)
                     .scrollContentBackground(.hidden)
-                    .onChange(of: model.rules) { _ in model.rulesSaved = false }
+                    .onChange(of: rules.text) { _ in if rules.isSaved { rules.isSaved = false } }
             }
             .padding(6)
             .background(Color(.tertiarySystemFill))
@@ -375,10 +389,10 @@ private struct RulesCard: View {
             HStack {
                 Button("Save") {
                     focused = false
-                    Task { await model.saveRules() }
+                    Task { await save() }
                 }
                 .buttonStyle(.borderedProminent)
-                if model.rulesSaved {
+                if rules.isSaved {
                     Label("Saved", systemImage: "checkmark")
                         .font(.caption)
                         .foregroundStyle(.green)
@@ -392,46 +406,60 @@ private struct ExpandCard: View {
     @ObservedObject var model: DiscoverModel
     let profile: DiscoverProfile
 
-    private var step: Int { profile.maxSongs > 1000 ? 50 : 10 }
-
     var body: some View {
         Card(title: "Grow the library",
              subtitle: "Choose how many new songs to add. They are split by your genre shares, download in the background and stay in the library for good.") {
-            HStack {
-                Slider(value: Binding(get: { Double(model.count) },
-                                      set: { model.count = Int($0) }),
-                       in: 0...Double(max(profile.maxSongs, step)),
-                       step: Double(step))
-                Text("\(model.count)")
-                    .font(.title2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.tint)
-                    .frame(minWidth: 60, alignment: .trailing)
-            }
-
-            FlowLayout(spacing: 6) {
-                ForEach(profile.split(model.count)) { entry in
-                    (Text("\(entry.count) ").bold() + Text(entry.family.displayName))
-                        .font(.caption)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.primary.opacity(0.07), in: Capsule())
-                }
-            }
-
-            Button {
-                Task { await model.startExpand() }
-            } label: {
-                Label("Get new songs", systemImage: "sparkle.magnifyingglass")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.count == 0 || !profile.ai || model.expand?.isRunning == true)
+            WishPicker(wish: model.wish, profile: profile,
+                       isRunning: model.expand?.isRunning == true, start: model.startExpand)
 
             if let state = model.expand {
                 ExpandStatus(model: model, state: state)
             }
         }
+    }
+}
+
+/// The slider and what follows it.
+private struct WishPicker: View {
+    @ObservedObject var wish: SongWish
+    let profile: DiscoverProfile
+    let isRunning: Bool
+    let start: () async -> Void
+
+    private var step: Int { profile.maxSongs > 1000 ? 50 : 10 }
+
+    var body: some View {
+        HStack {
+            Slider(value: Binding(get: { Double(wish.count) },
+                                  // The slider reports every move, also within a step.
+                                  set: { if Int($0) != wish.count { wish.count = Int($0) } }),
+                   in: 0...Double(max(profile.maxSongs, step)),
+                   step: Double(step))
+            Text("\(wish.count)")
+                .font(.title2.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.tint)
+                .frame(minWidth: 60, alignment: .trailing)
+        }
+
+        FlowLayout(spacing: 6) {
+            ForEach(profile.split(wish.count)) { entry in
+                (Text("\(entry.count) ").bold() + Text(entry.family.displayName))
+                    .font(.caption)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.primary.opacity(0.07), in: Capsule())
+            }
+        }
+
+        Button {
+            Task { await start() }
+        } label: {
+            Label("Get new songs", systemImage: "sparkle.magnifyingglass")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(wish.count == 0 || !profile.ai || isRunning)
     }
 }
 
@@ -713,11 +741,15 @@ private struct PlaylistsCard: View {
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// Each chip is measured once, however often the layout is asked.
+    func makeCache(subviews: Subviews) -> [CGSize] {
+        subviews.map { $0.sizeThatFits(.unspecified) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+        for size in cache {
             if x > 0 && x + size.width > width {
                 y += row + spacing
                 x = 0
@@ -730,10 +762,9 @@ struct FlowLayout: Layout {
         return CGSize(width: min(widest, width), height: y + row)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) {
         var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+        for (view, size) in zip(subviews, cache) {
             if x > bounds.minX && x + size.width > bounds.maxX {
                 y += row + spacing
                 x = bounds.minX

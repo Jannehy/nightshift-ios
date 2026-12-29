@@ -53,12 +53,13 @@ final class NDPlaylistsModel: ObservableObject {
 
     func load(session: Session) async {
         guard let client = session.client else { return }
-        isLoading = true
-        defer { isLoading = false }
+        // With a list on screen nothing shows it.
+        if playlists.isEmpty { isLoading = true }
+        defer { if isLoading { isLoading = false } }
         do {
             let res = try await client.ndPlaylists()
-            playlists = res.playlists
-            users = res.users
+            if res.playlists != playlists { playlists = res.playlists }
+            if res.users != users { users = res.users }
         } catch APIError.unauthorized {
             await session.handleUnauthorized()
         } catch {
@@ -130,7 +131,8 @@ struct NavidromePlaylistsView: View {
     }
 
     private var list: some View {
-        List {
+        let shown = shown
+        return List {
             if let error = model.errorMessage {
                 Section { ErrorBanner(message: error) { model.errorMessage = nil } }
             }
@@ -285,7 +287,16 @@ private struct SearchField: View {
 struct PlaylistCover: View {
     @EnvironmentObject private var session: Session
     let playlist: NDPlaylist
-    @State private var image: UIImage?
+    @State private var loaded: UIImage?
+    @State private var loadedName: String?
+
+    /// Changes with the playlist, and so does its collage.
+    private var name: String { "\(playlist.id) \(playlist.updatedAt)" }
+
+    /// A cover seen before is there with the first frame, not one later.
+    private var image: UIImage? {
+        loadedName == name ? loaded : ImageStore.shared.remembered(name)
+    }
 
     var body: some View {
         ZStack {
@@ -299,12 +310,15 @@ struct PlaylistCover: View {
         }
         .frame(width: 46, height: 46)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .task(id: playlist.updatedAt) {
-            guard let client = session.client,
-                  let data = try? await client.ndPlaylistCover(id: playlist.id,
-                                                              updatedAt: playlist.updatedAt)
-            else { return }
-            image = UIImage(data: data)
+        .task(id: name) {
+            guard image == nil, let client = session.client else { return }
+            let playlist = playlist, name = name
+            if let cover = await ImageStore.shared.image(name, pixels: 138, load: {
+                try await client.ndPlaylistCover(id: playlist.id, updatedAt: playlist.updatedAt)
+            }) {
+                loaded = cover
+                loadedName = name
+            }
         }
     }
 }

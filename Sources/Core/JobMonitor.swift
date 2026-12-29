@@ -1,6 +1,52 @@
 import Foundation
 import SwiftUI
 
+/// The part of a job that moves several times a second: the log and the
+/// progress. On its own, so that only the console and the bar follow it and
+/// not every page that wants to know whether something is running.
+@MainActor
+final class JobFeed: ObservableObject {
+    @Published fileprivate(set) var lines: [LogLine] = []
+    @Published fileprivate(set) var tally = LogTally()
+    @Published fileprivate(set) var statusMessage: String?
+    @Published fileprivate(set) var progress: Double?
+    @Published fileprivate(set) var trackCounter: String?
+
+    private static let maxLines = 2000
+
+    fileprivate func append(_ texts: [String]) {
+        guard !texts.isEmpty else { return }
+        let next = (lines.last?.id ?? -1) + 1
+        set(lines + texts.enumerated().map { LogLine(id: next + $0, text: $1) })
+    }
+
+    fileprivate func set(_ all: [LogLine]) {
+        lines = Array(all.suffix(Self.maxLines))
+        let count = LogTally(lines)
+        if count != tally { tally = count }
+    }
+
+    fileprivate func clear() {
+        lines = []
+        tally = LogTally()
+        statusMessage = nil
+        progress = nil
+        trackCounter = nil
+    }
+
+    /// The lines of a log file. Usually it has only grown: what is on screen
+    /// stays, and only the new lines are read. Nil when nothing is new.
+    fileprivate nonisolated static func read(_ log: LogState, after known: [LogLine]) -> [LogLine]? {
+        let texts = log.lines.filter { !$0.isEmpty }.suffix(maxLines)
+        let grown = !known.isEmpty && texts.count >= known.count
+            && zip(texts, known).allSatisfy { $0 == $1.text }
+        if grown, texts.count == known.count { return nil }
+        let kept = grown ? known : []
+        let next = (kept.last?.id ?? -1) + 1
+        return kept + texts.dropFirst(kept.count).enumerated().map { LogLine(id: next + $0, text: $1) }
+    }
+}
+
 /// Drives one of the server's two live logs.
 ///
 /// While the app owns a job id it reads the SSE stream; after a cold start –
@@ -30,21 +76,23 @@ final class JobMonitor: ObservableObject {
         }
     }
 
-    @Published private(set) var lines: [String] = []
     @Published private(set) var state: State = .idle
-    @Published private(set) var statusMessage: String?
-    @Published private(set) var progress: Double?
-    @Published private(set) var trackCounter: String?
+    /// Whether there is anything in the console.
+    @Published private(set) var hasLog = false
     @Published private(set) var queue: QueueStatus?
     @Published var errorMessage: String?
 
+    let feed = JobFeed()
     let source: Source
     private unowned let session: Session
     private var streamTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
-    private var currentJobID: String?
-
-    private static let maxLines = 2000
+    /// Events of the stream that are not on screen yet.
+    private var waiting: [JobEvent] = []
+    private var delivery: Task<Void, Never>?
+    /// Goes up with every job begun here: a log asked for before it is of no
+    /// use any more.
+    private var turn = 0
 
     init(source: Source, session: Session) {
         self.source = source
@@ -58,11 +106,9 @@ final class JobMonitor: ObservableObject {
     /// Runs the given endpoint call and attaches to the job it returns.
     func start(_ makeJob: @escaping () async throws -> JobRef) async {
         guard !state.isBusy else { return }
+        turn += 1
         errorMessage = nil
-        lines = []
-        progress = nil
-        trackCounter = nil
-        statusMessage = nil
+        forgetLog()
         state = .queued(0)
         do {
             let job = try await makeJob()
@@ -78,15 +124,14 @@ final class JobMonitor: ObservableObject {
     }
 
     private func attach(to job: JobRef) {
-        currentJobID = job.jobID
         state = job.position > 0 ? .queued(job.position) : .running
         if job.position > 0 {
-            statusMessage = String(
+            feed.statusMessage = String(
                 format: NSLocalizedString("Queued – %d ahead", comment: ""),
                 job.position)
         }
         if let count = job.trackCount {
-            trackCounter = String(
+            feed.trackCounter = String(
                 format: NSLocalizedString("%d tracks", comment: ""), count)
         }
         listen(jobID: job.jobID)
@@ -100,8 +145,10 @@ final class JobMonitor: ObservableObject {
             do {
                 for try await event in client.events(forJob: jobID) {
                     guard !Task.isCancelled else { return }
-                    self?.apply(event)
+                    self?.receive(event)
                 }
+                guard !Task.isCancelled else { return }
+                self?.deliver()
                 self?.streamTask = nil
                 // Stream ended without a terminal event (server restart, timeout):
                 // fall back to the log file so the UI does not hang on "running".
@@ -110,43 +157,78 @@ final class JobMonitor: ObservableObject {
                 self?.streamTask = nil
                 await self?.session.handleUnauthorized()
             } catch {
-                self?.streamTask = nil
                 guard !Task.isCancelled else { return }
+                self?.deliver()
+                self?.streamTask = nil
                 await self?.restore()
             }
         }
     }
 
-    private func apply(_ event: JobEvent) {
-        if case .queued = state { state = .running }
-        if let line = event.logLine { append(line) }
-
-        switch event.type {
-        case "status":
-            statusMessage = event.message
-            if let p = event.progress { progress = Double(p) / 100 }
-        case "progress":
-            if let p = event.progress { progress = Double(p) / 100 }
-            if let current = event.current, let total = event.total, total > 0 {
-                trackCounter = "\(current)/\(total)"
+    /// A busy download says several things a second. They are put on screen
+    /// together, ten times a second at most.
+    private func receive(_ event: JobEvent) {
+        waiting.append(event)
+        if event.isTerminal {
+            deliver()
+        } else if delivery == nil {
+            delivery = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard !Task.isCancelled else { return }
+                self?.deliver()
             }
-        case "done":
-            progress = 1
-            statusMessage = event.message
-            state = .finished(event.message ?? NSLocalizedString("Done", comment: ""))
-        case "error":
-            statusMessage = event.message
-            state = .failed(event.message ?? NSLocalizedString("Failed", comment: ""))
-        default:
-            break
         }
     }
 
-    private func append(_ line: String) {
-        lines.append(line)
-        if lines.count > Self.maxLines {
-            lines.removeFirst(lines.count - Self.maxLines)
+    private func deliver() {
+        delivery?.cancel()
+        delivery = nil
+        let events = waiting
+        waiting = []
+        guard !events.isEmpty else { return }
+
+        var next = state
+        if case .queued = next { next = .running }
+        var message = feed.statusMessage, progress = feed.progress, counter = feed.trackCounter
+        for event in events {
+            switch event.type {
+            case "status":
+                message = event.message
+                if let p = event.progress { progress = Double(p) / 100 }
+            case "progress":
+                if let p = event.progress { progress = Double(p) / 100 }
+                if let current = event.current, let total = event.total, total > 0 {
+                    counter = "\(current)/\(total)"
+                }
+            case "done":
+                progress = 1
+                message = event.message
+                next = .finished(event.message ?? NSLocalizedString("Done", comment: ""))
+            case "error":
+                message = event.message
+                next = .failed(event.message ?? NSLocalizedString("Failed", comment: ""))
+            default:
+                break
+            }
         }
+        feed.append(events.compactMap(\.logLine))
+        if message != feed.statusMessage { feed.statusMessage = message }
+        if progress != feed.progress { feed.progress = progress }
+        if counter != feed.trackCounter { feed.trackCounter = counter }
+        if next != state { state = next }
+        noteLog()
+    }
+
+    private func noteLog() {
+        if hasLog == feed.lines.isEmpty { hasLog.toggle() }
+    }
+
+    private func forgetLog() {
+        delivery?.cancel()
+        delivery = nil
+        waiting = []
+        feed.clear()
+        noteLog()
     }
 
     // MARK: - Restoring after a cold start
@@ -156,8 +238,9 @@ final class JobMonitor: ObservableObject {
     func restore() async {
         guard let client else { return }
         do {
+            let asked = turn
             let log = try await fetchLog(client)
-            applyLogState(log)
+            await adopt(log, asked: asked)
             if log.isRunning && streamTask == nil { startPolling() }
         } catch APIError.unauthorized {
             await session.handleUnauthorized()
@@ -173,8 +256,9 @@ final class JobMonitor: ObservableObject {
     /// visible; cheap when nothing new has started.
     func pickUpNext() async {
         guard !state.isBusy, streamTask == nil, let client else { return }
-        guard let log = try? await fetchLog(client), log.isRunning else { return }
-        applyLogState(log)
+        let asked = turn
+        guard let log = try? await fetchLog(client), log.isRunning, asked == turn else { return }
+        await adopt(log, asked: asked)
         startPolling()
         await refreshQueue()
     }
@@ -186,26 +270,35 @@ final class JobMonitor: ObservableObject {
         }
     }
 
-    private func applyLogState(_ log: LogState) {
-        let incoming = log.lines.filter { !$0.isEmpty }
+    private func adopt(_ log: LogState, asked: Int) async {
         // Only adopt the file while no live stream is feeding the view.
-        guard streamTask == nil || lines.isEmpty else { return }
-        lines = Array(incoming.suffix(Self.maxLines))
+        guard asked == turn, streamTask == nil || feed.lines.isEmpty else { return }
+        let known = feed.lines
+        let (lines, counts) = await Task.detached(priority: .userInitiated) {
+            (JobFeed.read(log, after: known), log.isRunning ? log.counts : nil)
+        }.value
+        guard asked == turn, streamTask == nil || feed.lines.isEmpty else { return }
+        if let lines { feed.set(lines) }
+        noteLog()
+
+        let next: State
         if log.failed {
-            state = .failed(NSLocalizedString("Failed", comment: ""))
+            next = .failed(NSLocalizedString("Failed", comment: ""))
         } else if log.finished {
-            state = .finished(NSLocalizedString("Done", comment: ""))
-            progress = 1
+            next = .finished(NSLocalizedString("Done", comment: ""))
+            if feed.progress != 1 { feed.progress = 1 }
         } else if log.isRunning {
-            state = .running
+            next = .running
             // No stream, so no progress events – read the counts off the log.
-            if let counts = log.counts {
-                progress = counts.fraction
-                trackCounter = "\(counts.done)/\(counts.total)"
+            if let counts {
+                if feed.progress != counts.fraction { feed.progress = counts.fraction }
+                let counter = "\(counts.done)/\(counts.total)"
+                if feed.trackCounter != counter { feed.trackCounter = counter }
             }
         } else {
-            state = .idle
+            next = .idle
         }
+        if next != state { state = next }
     }
 
     private func startPolling() {
@@ -214,8 +307,9 @@ final class JobMonitor: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 guard let self, let client = self.client else { return }
+                let asked = self.turn
                 guard let log = try? await self.fetchLog(client) else { continue }
-                await MainActor.run { self.applyLogState(log) }
+                await self.adopt(log, asked: asked)
                 if !log.isRunning { return }
             }
         }
@@ -223,7 +317,8 @@ final class JobMonitor: ObservableObject {
 
     func refreshQueue() async {
         guard let client else { return }
-        queue = try? await client.queue()
+        let fresh = try? await client.queue()
+        if fresh != queue { queue = fresh }
     }
 
     /// Detach from the current job without cancelling server-side work – the
@@ -233,19 +328,9 @@ final class JobMonitor: ObservableObject {
         pollTask?.cancel()
         streamTask = nil
         pollTask = nil
-        currentJobID = nil
-        lines = []
+        turn += 1
+        forgetLog()
         state = .idle
-        progress = nil
-        statusMessage = nil
-        trackCounter = nil
         errorMessage = nil
-    }
-
-    func stopStreaming() {
-        streamTask?.cancel()
-        pollTask?.cancel()
-        streamTask = nil
-        pollTask = nil
     }
 }

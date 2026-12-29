@@ -17,7 +17,7 @@ struct DownloadsView: View {
                     }
                     inputCard
                     DiscoverRunsCard(runs: runs.runs)
-                    if monitor.state != .idle || !monitor.lines.isEmpty {
+                    if monitor.state != .idle || monitor.hasLog {
                         statusCard
                     }
                     if let error = monitor.errorMessage {
@@ -35,9 +35,10 @@ struct DownloadsView: View {
                 }
             }
             .refreshable {
-                await monitor.restore()
-                await nightly.restore()
-                await runs.load(session: session)
+                async let first: Void = monitor.restore()
+                async let second: Void = nightly.restore()
+                async let third: Void = runs.load(session: session)
+                _ = await (first, second, third)
             }
             .task {
                 await model.load(session: session)
@@ -137,7 +138,7 @@ struct DownloadsView: View {
     private var statusCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             JobStatusView(monitor: monitor)
-            ConsoleView(lines: monitor.lines, isRunning: monitor.state.isBusy)
+            ConsoleView(feed: monitor.feed, isRunning: monitor.state.isBusy)
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))

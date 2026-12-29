@@ -9,8 +9,6 @@ struct SearchView: View {
     @StateObject private var player = PreviewPlayer()
     @State private var toast: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
-
     var body: some View {
         NavigationStack {
             content
@@ -55,7 +53,10 @@ struct SearchView: View {
             } else if model.results.isEmpty {
                 emptyState
             } else {
-                results
+                SearchResults(results: model.results, playing: player.currentURL,
+                              onPreview: { player.toggle($0.previewURL) },
+                              onDownload: download)
+                    .equatable()
             }
         }
     }
@@ -75,21 +76,6 @@ struct SearchView: View {
         }
     }
 
-    private var results: some View {
-        ScrollView {
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(model.results) { result in
-                    SearchResultCard(
-                        result: result,
-                        isPlaying: player.isPlaying(result.previewURL),
-                        onPreview: { player.toggle(result.previewURL) },
-                        onDownload: { download(result) })
-                }
-            }
-            .padding(16)
-        }
-    }
-
     private func runSearch() {
         guard let client = session.client else { return }
         Task { @MainActor in await model.search(using: client, session: session) }
@@ -106,6 +92,36 @@ struct SearchView: View {
             }
             toast = String(format: NSLocalizedString("Queued: %@", comment: ""), result.title)
             onQueued()
+        }
+    }
+}
+
+/// The covers. Compared by what they show, so typing the next search does not
+/// build them all again with every letter.
+private struct SearchResults: View, Equatable {
+    let results: [SearchResult]
+    let playing: URL?
+    let onPreview: (SearchResult) -> Void
+    let onDownload: (SearchResult) -> Void
+
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+
+    static func == (old: Self, new: Self) -> Bool {
+        old.playing == new.playing && old.results == new.results
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(results) { result in
+                    SearchResultCard(
+                        result: result,
+                        isPlaying: playing != nil && playing == result.previewURL,
+                        onPreview: { onPreview(result) },
+                        onDownload: { onDownload(result) })
+                }
+            }
+            .padding(16)
         }
     }
 }

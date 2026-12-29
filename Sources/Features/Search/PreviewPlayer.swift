@@ -8,11 +8,6 @@ final class PreviewPlayer: ObservableObject {
     private var player: AVPlayer?
     private var endObserver: NSObjectProtocol?
 
-    func isPlaying(_ url: URL?) -> Bool {
-        guard let url, let currentURL else { return false }
-        return url == currentURL
-    }
-
     func toggle(_ url: URL?) {
         guard let url else { return }
         if currentURL == url {
@@ -38,8 +33,10 @@ final class PreviewPlayer: ObservableObject {
     }
 
     func stop() {
-        player?.pause()
-        player = nil
+        // Handing the sound back takes a moment; no need when nothing played.
+        guard let player else { return }
+        player.pause()
+        self.player = nil
         currentURL = nil
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)

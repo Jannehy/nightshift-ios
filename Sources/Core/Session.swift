@@ -29,6 +29,7 @@ final class Session: ObservableObject {
 
     private static let addressKey = "nightshift.serverAddress"
     private static let usernameKey = "nightshift.username"
+    private static let meKey = "nightshift.me"
 
     private(set) var client: APIClient?
 
@@ -41,6 +42,26 @@ final class Session: ObservableObject {
 
     private init() {
         serverAddress = UserDefaults.standard.string(forKey: Self.addressKey) ?? ""
+        // Whoever was signed in last time sees the pages at once; the server
+        // is asked meanwhile and has the last word.
+        if let url = Self.normalize(address: serverAddress),
+           let data = UserDefaults.standard.data(forKey: Self.meKey),
+           let known = try? JSONDecoder().decode(MeInfo.self, from: data) {
+            client = APIClient(baseURL: url)
+            me = known
+            phase = .ready
+        }
+    }
+
+    private func enter(_ info: MeInfo) {
+        if me != info { me = info }
+        remember(info)
+        if phase != .ready { phase = .ready }
+    }
+
+    private func remember(_ info: MeInfo?) {
+        let data = info.flatMap { try? JSONEncoder().encode($0) }
+        UserDefaults.standard.set(data, forKey: Self.meKey)
     }
 
     /// Turns whatever the user typed into a usable base URL.
@@ -72,7 +93,7 @@ final class Session: ObservableObject {
             phase = .needsServer
             return
         }
-        client = APIClient(baseURL: url)
+        if client == nil { client = APIClient(baseURL: url) }
         await refreshPhase()
     }
 
@@ -89,6 +110,7 @@ final class Session: ObservableObject {
             let health = try await candidate.health()
             serverAddress = address
             client = candidate
+            remember(nil)
             loginError = nil
             phase = health.configured ? .needsLogin : .needsSetup
             await refreshPhase()
@@ -112,17 +134,16 @@ final class Session: ObservableObject {
 
     private func refreshPhase() async {
         guard let client else { phase = .needsServer; return }
-        await refreshVersion()
+        async let version: Void = refreshVersion()
         do {
-            me = try await client.me()
-            phase = .ready
+            enter(try await client.me())
         } catch APIError.unauthorized {
             // Cookie gone – try the stored credentials once before asking.
-            if await attemptStoredLogin() { return }
-            await determineSetupOrLogin(client)
+            if !(await attemptStoredLogin()) { await determineSetupOrLogin(client) }
         } catch {
             await determineSetupOrLogin(client)
         }
+        await version
     }
 
     private func determineSetupOrLogin(_ client: APIClient) async {
@@ -134,15 +155,26 @@ final class Session: ObservableObject {
         }
     }
 
+    private var storedLogin: Task<Bool, Never>?
+
+    /// Several pages may find out at the same moment that the server forgot
+    /// us; they share one attempt.
     private func attemptStoredLogin() async -> Bool {
+        if let storedLogin { return await storedLogin.value }
+        let task = Task { await signInAgain() }
+        storedLogin = task
+        defer { storedLogin = nil }
+        return await task.value
+    }
+
+    private func signInAgain() async -> Bool {
         guard let client,
               let username = UserDefaults.standard.string(forKey: Self.usernameKey),
               let password = Keychain.password(account: username)
         else { return false }
         do {
             _ = try await client.login(username: username, password: password)
-            me = try await client.me()
-            phase = .ready
+            enter(try await client.me())
             return true
         } catch {
             return false
@@ -156,10 +188,10 @@ final class Session: ObservableObject {
         defer { isWorking = false }
         do {
             _ = try await client.login(username: username, password: password)
-            me = try await client.me()
+            let info = try await client.me()
             UserDefaults.standard.set(username, forKey: Self.usernameKey)
             Keychain.save(password: password, account: username)
-            phase = .ready
+            enter(info)
         } catch {
             loginError = error.localizedDescription
         }
@@ -172,6 +204,8 @@ final class Session: ObservableObject {
         }
         UserDefaults.standard.removeObject(forKey: Self.usernameKey)
         clearCookies()
+        ImageStore.shared.forget()
+        remember(nil)
         me = nil
         if forgetServer {
             serverAddress = ""
@@ -185,13 +219,17 @@ final class Session: ObservableObject {
     /// Re-read `/api/me` – picks up role or feature-flag changes made elsewhere.
     func refreshMe() async {
         guard let client else { return }
-        if let info = try? await client.me() { me = info }
+        if let info = try? await client.me(), info != me {
+            me = info
+            remember(info)
+        }
     }
 
     /// Any view that gets a 401 routes through here so the whole app agrees
     /// on the auth state instead of each screen showing its own error.
     func handleUnauthorized() async {
         if await attemptStoredLogin() { return }
+        remember(nil)
         me = nil
         phase = .needsLogin
     }

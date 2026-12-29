@@ -12,11 +12,12 @@ final class DiscoverRunsModel: ObservableObject {
 
     func load(session: Session) async {
         guard session.discoverAllowed, let client = session.client else {
-            runs = []
+            if !runs.isEmpty { runs = [] }
             return
         }
         guard let all = try? await client.discoverRuns() else { return }
-        runs = all.filter { $0.total > 0 }
+        let shown = all.filter { $0.total > 0 }
+        if shown != runs { runs = shown }
     }
 
     /// Polls while the view is on screen: every 15 s while something moves,

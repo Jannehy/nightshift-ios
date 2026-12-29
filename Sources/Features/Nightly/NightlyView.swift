@@ -37,10 +37,10 @@ struct NightlyCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            if monitor.state.isBusy || !monitor.lines.isEmpty {
+            if monitor.state.isBusy || monitor.hasLog {
                 Divider()
                 JobStatusView(monitor: monitor)
-                ConsoleView(lines: monitor.lines, isRunning: monitor.state.isBusy, height: 320)
+                ConsoleView(feed: monitor.feed, isRunning: monitor.state.isBusy, height: 320)
             }
 
             if let error = monitor.errorMessage {

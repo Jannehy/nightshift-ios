@@ -3,6 +3,12 @@ import SwiftUI
 /// Progress bar, status line and queue position for a running job.
 struct JobStatusView: View {
     @ObservedObject var monitor: JobMonitor
+    @ObservedObject private var feed: JobFeed
+
+    init(monitor: JobMonitor) {
+        self.monitor = monitor
+        feed = monitor.feed
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -11,7 +17,7 @@ struct JobStatusView: View {
                 Text(headline)
                     .font(.subheadline.weight(.medium))
                 Spacer()
-                if let counter = monitor.trackCounter {
+                if let counter = feed.trackCounter {
                     Text(counter)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -19,14 +25,14 @@ struct JobStatusView: View {
             }
 
             if monitor.state.isBusy {
-                if let progress = monitor.progress {
+                if let progress = feed.progress {
                     ProgressView(value: progress)
                 } else {
                     ProgressView().progressViewStyle(.linear)
                 }
             }
 
-            if let message = monitor.statusMessage, !message.isEmpty {
+            if let message = feed.statusMessage, !message.isEmpty {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.secondary)

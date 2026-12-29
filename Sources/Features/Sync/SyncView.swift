@@ -209,10 +209,12 @@ final class SyncModel: ObservableObject {
 
     func load(session: Session) async {
         guard let client = session.client else { return }
-        isLoading = true
-        defer { isLoading = false }
+        // With a list on screen nothing shows it.
+        if items.isEmpty { isLoading = true }
+        defer { if isLoading { isLoading = false } }
         do {
-            items = try await client.syncPlaylists().entries
+            let fresh = try await client.syncPlaylists().entries
+            if fresh != items { items = fresh }
         } catch APIError.unauthorized {
             await session.handleUnauthorized()
         } catch {

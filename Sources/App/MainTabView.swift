@@ -52,8 +52,9 @@ struct MainTabView: View {
                 .tag(Tab.settings)
         }
         .task {
-            await downloads.restore()
-            await nightly.restore()
+            async let first: Void = downloads.restore()
+            async let second: Void = nightly.restore()
+            _ = await (first, second)
         }
     }
 }
